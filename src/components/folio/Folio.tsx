@@ -7,7 +7,7 @@ import {publicResume,spots,worlds,type WorldId} from './data';
 import type {Engine} from './engine';
 import './folio.css';
 
-type Screen='boot'|'title'|'worlds'|'social'|'terrain'|'play'|'pause'|'inventory'|'options'|'guide'|'exhibit'|'discoveries';
+type Screen='boot'|'title'|'worlds'|'social'|'terrain'|'play'|'pause'|'inventory'|'options'|'guide'|'exhibit'|'discoveries'|'info';
 const HREF='/portfolio-website/portfolio/';
 const socials=[
  {name:'GitHub',detail:'Source code and experiments',href:'https://github.com/bhoomik-codes'},
@@ -110,7 +110,7 @@ export default function Folio(){
    if(screen==='terrain'){title();return}
    if(screen==='play'){setScreen('pause');return}
    if(screen==='pause'||screen==='inventory'||screen==='exhibit'){setScreen('play');return}
-   if(screen==='options'||screen==='guide'||screen==='discoveries'){setScreen(returnTo);return}
+   if(screen==='options'||screen==='guide'||screen==='discoveries'||screen==='info'){setScreen(returnTo);return}
    if(screen==='social'){setScreen(socialBack);return}
    if(screen==='worlds')title();
  }
@@ -156,6 +156,7 @@ export default function Folio(){
    <div ref={host} className="fg-canvas" aria-hidden="true"/>
    {screen==='boot'&&<div className="fg-boot"><div className="fg-bootmark"><Icon name="cabin"/><strong>BIXPURR</strong><span>FOLIO STUDIO</span></div><div className="fg-progress"><i/></div><span>Starting game…</span></div>}
    {screen==='title'&&<div className="fg-title">
+     <button className="fg-info" type="button" onClick={()=>{setReturnTo('title');setScreen('info')}}>ⓘ Info</button>
      <div className="fg-logo"><h1>BIXPURR</h1><strong>FOLIO EDITION</strong><span>Built block by block!</span></div>
      <div className="fg-titlebuttons">
        <Stone onClick={()=>setScreen('worlds')}>Explore Folio</Stone>
@@ -215,6 +216,17 @@ export default function Folio(){
    </section>}
    {screen==='exhibit'&&shown&&<section className="fg-pause fg-exhibit"><Icon name={shown.icon}/><h2>{shown.title}</h2><p>{shown.detail}</p>{shown.href&&<a className="fg-button" href={shown.href} target="_blank" rel="noopener noreferrer">Open project ↗</a>}<Stone onClick={()=>setScreen('play')}>Back to Game</Stone></section>}
    {screen==='options'&&<section className="fg-menu"><div className="fg-pause"><h2>Options</h2><label className="fg-range">FOV: {fov}<input type="range" min="70" max="110" value={fov} onChange={e=>{const n=Number(e.target.value);setFov(n);engine.current?.fov(n)}}/></label><Stone onClick={()=>{setFov(99);engine.current?.fov(99)}}>Reset FOV to 99</Stone><Stone onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void document.querySelector('main.folio-game')?.requestFullscreen?.().catch(()=>say('Fullscreen not supported'))}}>Toggle Browser Fullscreen</Stone><Stone onClick={()=>setScreen(returnTo)}>Done</Stone>{toast&&<p role="status">{toast}</p>}</div></section>}
+   {screen==='info'&&<section className="fg-menu"><div className="fg-pause fg-exhibit fg-credits"><h2>Information</h2>
+     <p>Folio Edition is a first-person game by Bhoomik Sevta. The cabin, stronghold and lab were built for this game. It isn’t an official Minecraft release.</p>
+     <h3>Inspiration &amp; resources</h3>
+     <ul>
+       <li><a href="https://www.youtube.com/watch?v=lf9ZBsi24m4" target="_blank" rel="noopener noreferrer">Andrew Woan’s tutorial</a> · Block-build composition and the Blender-to-browser workflow.</li>
+       <li><a href="https://github.com/Moo-Ack-Productions/MCprep" target="_blank" rel="noopener noreferrer">MCprep</a> · Blender add-on used in Woan’s workflow. Folio’s worlds are built in code instead.</li>
+       <li><a href="https://github.com/mark-wiemer/mineclonia/blob/main/LEGAL.md" target="_blank" rel="noopener noreferrer">Pixel Perfection via Mineclonia</a> · 16×16 game textures. CC BY-SA 4.0.</li>
+       <li><a href="https://github.com/google/fonts/tree/main/ofl/pixelifysans" target="_blank" rel="noopener noreferrer">Pixelify Sans</a> · The game font. SIL OFL 1.1.</li>
+       <li><a href="/portfolio-website/folio/CREDITS.txt" target="_blank" rel="noopener noreferrer">Full asset credits</a> · Licenses and pinned sources.</li>
+     </ul><Stone onClick={()=>setScreen(returnTo)}>Back</Stone>
+   </div></section>}
    {screen==='guide'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>How to Play</h2><p>WASD moves. Click to capture the mouse, or drag the view to look around. Space jumps and Shift sprints.</p><p>1–9 selects an item. Right-click or F uses it. Point at a display and click to open it, or press R to read it. E opens inventory and Esc pauses.</p><p>On a phone: drag the left joystick to move, swipe the scene to look, and tap Use or Punch.</p><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
    {screen==='discoveries'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>Discoveries</h2><p>{visits.length} of {Object.values(spots).flat().length} displays found</p><ul>{worlds.flatMap(w=>spots[w.id].map((s,i)=>visits.includes(w.id+':'+i)?<li key={w.id+':'+i}>{s.title}</li>:null))}</ul><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
  </main>;

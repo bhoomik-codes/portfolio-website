@@ -129,3 +129,9 @@
 .fg-held.fg-swing{animation:fg-hit .25s ease}
 @keyframes fg-hit{50%{transform:translate(-4vw,-3vh) rotate(-44deg) scale(.89)}}
 @media(pointer:coarse){.fg-held{right:20vw;bottom:22vh;width:52px;height:52px;opacity:.94}}
+.fg-info{position:absolute;top:max(14px,env(safe-area-inset-top));right:15px;padding:6px 10px;border:2px solid #c0c4bc;background:#171c17c9;color:#fff;text-shadow:2px 2px #181c19;cursor:pointer}
+.fg-info:focus-visible,.fg-info:hover{outline:2px solid #f4f5e3;background:#41483b}
+.fg-credits{width:min(620px,calc(100vw - 24px));line-height:1.32}
+.fg-credits h3{margin:5px 0 0;font-size:1em;font-weight:500}
+.fg-credits ul{padding-inline-start:1.06em;display:grid;gap:7px}
+.fg-credits a:not(.fg-button){color:#f8df76;text-underline-offset:2px}

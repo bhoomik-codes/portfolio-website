@@ -168,7 +168,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       camera.position.set(x,1.67+jump+(reduced?0:Math.sin(stride)*.023),z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();
       if(active){
         ray.setFromCamera(facing,camera);
-        const hit=ray.intersectObjects(targets).find(o=>o.distance<6.25);
+        const hit=ray.intersectObjects(targets).find(o=>o.distance<9.5);
         const index=hit?.object.userData.index??-1;if(index!==selected){selected=index;aimed(index)}
       }
     }
