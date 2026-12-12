@@ -74,7 +74,7 @@ function ProjectVisual({ id }: { id: string }) {
 }
 
 function Arrow({ down = false }: { down?: boolean }) {
-  return <span aria-hidden="true">{down ? '↓' : '↗'}</span>;
+  return <svg aria-hidden="true" viewBox="0 0 16 16" width="13" height="13" style={{display:'inline-block', verticalAlign:'-.13em', flexShrink:0}} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={down ? 'M8 2v11m-4-4 4 4 4-4' : 'M4 12l8-8M5 4h7v7'} /></svg>;
 }
 
 export default function Home() {
