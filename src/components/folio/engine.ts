@@ -37,15 +37,15 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   for(const [x,y,z,w,h,d,key] of [[0,0,0,.27,.25,1,'stone'],[0,0,-.44,.276,.25,.16,'cyan'],[0,0,-.55,.225,.21,.12,'dark']] as const){
     const m=new T.Mesh(boxgeo,mats[key]);m.position.set(x,y,z);m.scale.set(w,h,d);arm.add(m);
   }
-  let scene=new T.Scene(), view:View='menu', active=false, selected=-1,last=0,raf=0;
+  let scene=new T.Scene(), view:View='menu', active=false, selected=-1,last=0,raf=0,menuElapsed=0;
   let yaw=0,pitch=.035,x=0,z=1.8,jump=0,velocity=0,stride=0,attack=0,axis=[0,0];
   let bounds:{x:number;z:number;w:number;d:number}[]=[], targets:T.Object3D[]=[];
   const transient:T.Material[]=[];const labels:T.Texture[]=[];
   const keys=new Set<string>(), ray=new T.Raycaster(), facing=new T.Vector2(), temp=new T.Object3D();
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
   function compose(next:View){
     transient.splice(0).forEach(m=>m.dispose());labels.splice(0).forEach(t=>t.dispose());
-    scene=new T.Scene();view=next;bounds=[];targets=[];selected=-2;x=0;z=1.8;yaw=0;pitch=.035;jump=velocity=0;
+    scene=new T.Scene();view=next;if(next==='menu')menuElapsed=0;bounds=[];targets=[];selected=-2;x=0;z=1.8;yaw=0;pitch=.035;jump=velocity=0;
     const cave=next==='lab', hall=next==='trophy';
     const sky=cave?'#192234':hall?'#819cb5':'#81b2ef';
     scene.background=new T.Color(sky);scene.fog=new T.Fog(sky,cave?12:28,cave?45:69);
@@ -63,13 +63,15 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
         b(rand(tx+ix,tz+iz)>.84?'leaf':col,tx+ix,y+s+dy+.5,tz+iz);
       }
     };
-    for(let iz=-38;iz<=16;iz++)for(let ix=-27;ix<=27;ix++){
+    for(let iz=-38;iz<=(next==='menu'?30:16);iz++)for(let ix=-27;ix<=27;ix++){
       const grass=rand(ix,iz);const path=Math.abs(ix)<2&&iz>-30;
       const height= cave?.0 : Math.max(0,Math.floor((Math.abs(ix)-9)*(.2+Math.sin(iz*.16)*.09)));
-      const tile=cave?(path?'stone':'stone2'):path?'path':hall?(grass>.74?'stone':'snow'):grass>.89?'dirt':'grass';
-      b(tile,ix,height-.5,iz);if(height)b(cave?'stone2':'dirt',ix,(height-1)/2-.5,iz,1,height,1);
-      if(!path&&Math.abs(ix)>6&&grass>.979&&iz<8&&!hall)tree(ix,iz,height,3+Math.floor(rand(iz,ix)*4),cave?'purple':['orange','yellow','red','leaf'][Math.floor(rand(iz,ix)*4)]);
-      if(!hall&&!cave&&!path&&grass>.933)b(grass>.97?'orange':'leaf',ix,height+.11,iz,.23,.22,.28);
+      const pond=next==='menu'&&((ix-12)/5.5)**2+((iz-10)/6.8)**2<1.0;
+      const rim=next==='menu'&&((ix-12)/6.5)**2+((iz-10)/7.8)**2<1.0;
+      const tile=pond?'water':rim?'sand':cave?(path?'stone':'stone2'):path?'path':hall?(grass>.74?'stone':'snow'):grass>.89?'dirt':'grass';
+      b(tile,ix,(pond?0:height)-.5,iz);if(height&&!pond)b(cave?'stone2':'dirt',ix,(height-1)/2-.5,iz,1,height,1);
+      if(!path&&!rim&&Math.abs(ix)>6&&grass>.979&&(iz<8||next==='menu')&&!hall)tree(ix,iz,height,3+Math.floor(rand(iz,ix)*4),cave?'purple':['orange','yellow','red','leaf'][Math.floor(rand(iz,ix)*4)]);
+      if(!hall&&!cave&&!path&&!rim&&grass>.933)b(grass>.97?'orange':'leaf',ix,height+.11,iz,.23,.22,.28);
     }
     if(!cave){
       b('gold',-29,21,-66,5.8,5.8,.8);
@@ -106,6 +108,21 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       }
       for(let iz=-15;iz<-11;iz++)for(const ix of [-3,3])b('planks',ix,.65,iz,1,1,1,true);
       [[-2,0],[2,-4],[-3,-6],[3,-6]].forEach(([px,pz])=>lamp(px,pz));
+    }
+    if(next==='menu'){
+      // Give every part of the title panorama a recognizable silhouette.
+      for(const [tx,tz,h,c] of [[0,13,6,'yellow'],[-5,11,5,'orange'],[5,17,7,'red'],[-3,21,7,'leaf'],[8,21,5,'yellow'],[-12,5,6,'red'],[7,8,4,'leaf'],[-19,-1,7,'yellow']] as const)tree(tx,tz,0,h,c);
+      for(const side of [-1,1]){
+        for(let h=0;h<4;h++)b(h%3===0?'stone':'stone2',-12,h+.5,8+side*2);
+        b('gold',-11.43,2.7,8+side*2,.26,.43,.32);
+      }
+      for(let i=-2;i<=2;i++)b('stone',-12,4.5,8+i);
+      for(let i=0;i<=5;i++)b('planks',5.5+i*.55,.22,9,1,.21,2.2);
+      for(const p of [[3,8],[6,7],[4,13],[-7,7],[-7,10],[1,12]] as const)lamp(p[0],p[1]);
+      for(let i=0;i<10;i++){
+        const dx=9+rand(i,15)*7,dz=7+rand(i,20)*6;
+        b('leaf',dx,.015,dz,.34,.025,.34);
+      }
     }
     if(hall){
       for(let iz=-30;iz<=-14;iz++){
@@ -151,8 +168,11 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     raf=requestAnimationFrame(draw);if(document.hidden||time-last<23)return;const dt=Math.min(.05,last?(time-last)/1000:.02);last=time;
     if(view==='menu'){
       camera.fov=73;camera.updateProjectionMatrix();
-      const drift=reduced?0:Math.sin(time*.00013);camera.position.set(1.8+drift*3,3.6,5+drift);
-      camera.lookAt(-.7+drift*1.4,2,-13);
+      const reducingMotion=motionPreference.matches;
+      if(!reducingMotion)menuElapsed+=dt;
+      const heading=.138+(reducingMotion?0:menuElapsed*(2*Math.PI/78));
+      camera.position.set(1.8,3.6,5);
+      camera.lookAt(1.8-Math.sin(heading)*18,2,5-Math.cos(heading)*18);
     }else{
       if(active){
         let side=axis[0]+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
@@ -165,7 +185,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
         if(jump===0&&keys.has(' '))velocity=4.5;
         jump=Math.max(0,jump+velocity*dt);velocity=jump>0?velocity-13*dt:0;
       }
-      camera.position.set(x,1.67+jump+(reduced?0:Math.sin(stride)*.023),z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();
+      camera.position.set(x,1.67+jump+(motionPreference.matches?0:Math.sin(stride)*.023),z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();
       if(active){
         ray.setFromCamera(facing,camera);
         const hit=ray.intersectObjects(targets).find(o=>o.distance<9.5);
@@ -174,7 +194,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     }
     r.autoClear=true;r.render(scene,camera);
     if(view!=='menu'){
-      const t=Math.min(1,(time-attack)/310);const swing=reduced?0:Math.sin(t*Math.PI);
+      const t=Math.min(1,(time-attack)/310);const swing=motionPreference.matches?0:Math.sin(t*Math.PI);
       arm.position.set(.68-swing*.46,-.64+swing*.22,-1.58-swing*.58);arm.rotation.x=-.66-swing*.7;
       r.autoClear=false;r.clearDepth();r.render(handScene,handCamera);
     }
