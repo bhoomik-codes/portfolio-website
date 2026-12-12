@@ -7,8 +7,10 @@ type CabinBox={x:number;y:number;z:number;w:number;h:number;d:number};
 type P=Record<string,string>;
 const square:Box=[0,.5,0,1,1,1];
 const facings:Record<string,[number,number]>={north:[0,-1],south:[0,1],east:[1,0],west:[-1,0]};
+const plants=/^(short_grass|tall_grass|cornflower|poppy|dandelion|azure_bluet|oxeye_daisy)$/;
 const nonSolid=/^(air|target|short_grass|tall_grass|cornflower|poppy|dandelion|azure_bluet|oxeye_daisy|lantern|waxed_lightning_rod|shelf_mushroom)$/;
 function material(id:string){
+ if(id==='grass_block')return 'surface:grass';
  const tex=textureId(id);if(tex)return 'pack:'+tex;
  if(id.includes('copper'))return (id.includes('chiseled')?'chisel':'cut')+(id.includes('oxidized')?'Oxidized':id.includes('weathered')?'Weathered':id.includes('exposed')?'Exposed':'Fresh');
  if(id.includes('poplar_leaves'))return id.split('_')[0];
@@ -59,9 +61,6 @@ function boxes(id:string,p:P):Box[]{
     if(p.open==='true')return dx?[[.25,.55,-.34,.5,.56,.16],[.25,.55,.34,.5,.56,.16]]:[[-.34,.55,.25,.16,.56,.5],[.34,.55,.25,.16,.56,.5]];
     return [[0,.38,0,w,.16,d],[0,.72,0,w,.16,d]];
   }
-  if(id.endsWith('grass'))return [[-.16,.26,0,.09,.5,.09],[.12,.33,-.08,.09,.64,.09],[.02,.23,.14,.09,.44,.09]];
-  if(/cornflower|poppy|dandelion|azure_bluet|oxeye_daisy/.test(id))return [[0,.45,0,.28,.16,.28]];
-  if(id==='lantern')return [[0,p.hanging==='true'?.73:.23,0,.35,.47,.35]];
   if(id.endsWith('_rod'))return [[0,.44,0,.16,.88,.16],[0,.85,0,.25,.15,.25]];
   if(id==='shelf_mushroom'){
     const [dx,dz]=facings[p.facing]??facings.north;
@@ -77,23 +76,41 @@ export function cabinScene(data:CabinData,add:(kind:string,x:number,y:number,z:n
  if(width<1||height<1||length<1||raw.length!==write||!Array.isArray(palette))throw new Error('Cabin geometry could not be read.');
  const cx=Math.floor(width/2),cz=Math.floor(length/2);
  const walls=new Map<string,CabinBox[]>();
- const saved=(x:number,y:number,z:number)=>x>=0&&x<width&&y>=0&&y<height&&z>=0&&z<length?palette[raw[(y*length+z)*width+x]]?.[0]??'minecraft:air':'minecraft:air';
- const isOpaque=(id:string)=>!id.endsWith('air')&&!id.includes('leaves')&&!id.includes('pane')&&!id.includes('target');
  for(let j=0;j<raw.length;j++){
    const state=palette[raw[j]];if(!state)throw new Error('Invalid cabin palette');
    const id=state[0].replace('minecraft:',''), props=state[1]??{};
    if(id==='air'||id==='target')continue;
    const x=j%width,y=Math.floor(j/(width*length)),z=Math.floor(j/width)%length,kx=x-cx,kz=z-cz;
+   if(plants.test(id)){
+      const tile=id==='tall_grass'?(props.half==='upper'?'tall_grass_top':'tall_grass_bottom'):id;
+      add('plant:'+tile,kx,y+.499,kz,1,1,1);
+      continue;
+   }
+   if(id==='lantern'){
+      const hanging=props.hanging==='true',bottom=y+(hanging?2:0)/16;
+      add('fixture:folio_lantern_base',kx,bottom+1/16,kz,6/16,2/16,6/16);
+      add('fixture:folio_lantern_panel',kx,bottom+4.5/16,kz,6/16,5/16,6/16);
+      add('fixture:folio_lantern_cap',kx,bottom+7.75/16,kz,4/16,1.5/16,4/16);
+      const chain='fixtureChain',link=.028;
+      if(hanging){
+         add(chain,kx-.044,bottom+10.4/16,kz,link,3.7/16,link);
+         add(chain,kx+.044,bottom+10.4/16,kz,link,3.7/16,link);
+         add(chain,kx,bottom+12.15/16,kz,.11,link,link);
+         add(chain,kx,bottom+9.75/16,kz,.10,link,link);
+         add(chain,kx,bottom+13.2/16,kz,link,2.1/16,.065);
+      }else{
+         add(chain,kx,bottom+9.7/16,kz,.105,link,link);
+         for(const dx of [-.044,.044])add(chain,kx+dx,bottom+9.2/16,kz,link,.075,link);
+      }
+      continue;
+   }
    const parts=boxes(id,props);
-   const hidden=y===0&&id==='grass_block'&&isOpaque(saved(x,y+1,z)); 
-   if(id==='lantern'){add('gold',kx,y+(props.hanging==='true'?.73:.23),kz,.25,.35,.25);add('dark',kx,y+(props.hanging==='true'?.95:.46),kz,.37,.09,.37);}
    for(const [dx,dy,dz,w,h,d] of parts){
-      if(!hidden)add(material(id),kx+dx,y+dy,kz+dz,w,h,d);
+      add(material(id),kx+dx,y+dy,kz+dz,w,h,d);
       if(!nonSolid.test(id)&&!foliage(id)){
         const key=kx+','+kz;(walls.get(key)??(walls.set(key,[]),walls.get(key)!)).push({x:kx+dx,y:y+dy,z:kz+dz,w,h,d});
       }
    }
-   if(/cornflower|poppy|dandelion|azure_bluet|oxeye_daisy/.test(id))add('leaf',kx,y+.18,kz,.073,.38,.073);
  }
  const nearby=(x:number,z:number)=>{
    const hit:CabinBox[]=[];

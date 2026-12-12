@@ -44,6 +44,14 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     portrait=createPlayerRig(skin);portraitScene.add(portrait.group);
   }
   const boxgeo=new T.BoxGeometry(1,1,1);
+  const plantGeo=new T.BufferGeometry();
+  const edge=.34;
+  plantGeo.setAttribute('position',new T.Float32BufferAttribute([
+     -edge,-.5,-edge, edge,-.5,edge, edge,.5,edge, -edge,.5,-edge,
+     edge,-.5,-edge, -edge,-.5,edge, -edge,.5,edge, edge,.5,-edge,
+  ],3));
+  plantGeo.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1],2));
+  plantGeo.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);plantGeo.computeVertexNormals();
   const mats:Record<string,T.MeshLambertMaterial>={};
   const texs:T.Texture[]=[];
   const colors:Record<string,string>={grass:'#9dba68',dirt:'#c8b39f',path:'#f0c59a',stone:'#d6d5dc',stone2:'#a2a7bb',clay:'#c97b59',planks:'#e8c49f',wood:'#c2a088',dark:'#846e69',yellow:'#ffe566',orange:'#ff9e45',red:'#e56743',leaf:'#a4bd72',sand:'#e1ca99',snow:'#fafbff',water:'#478fa6',wool:'#38547a',gold:'#ffca61',cyan:'#20ddd9',glass:'#addef1',cloud:'#ffffff',ember:'#d23229',purple:'#694c89'};
@@ -67,12 +75,27 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     const box=textureLocations[id];
     if(!box)return mats[key]??mats.stone2;
     const map=pack.clone();map.offset.set((box[0]+.05)/atlasWidth,(atlasHeight-box[1]-15.95)/atlasHeight);map.repeat.set(15.9/atlasWidth,15.9/atlasHeight);map.needsUpdate=true;texs.push(map);
-    const glass=id.includes('glass'),leaf=id.includes('leaves')||/flower|poppy|grass_(bottom|top)$/.test(id),water=key==='wildWater';
-    return mats[key]=new T.MeshLambertMaterial({map,transparent:glass||water,opacity:glass?.57:water?.73:1,depthWrite:!glass&&!water,alphaTest:leaf?.38:0,color:id==='grass_block_top'?'#80ac62':water?'#80b9df':'#fff'});
+    const plant=key.startsWith('plant:'),flame=id==='folio_lantern_panel';
+    const glass=id.includes('glass'),leaf=id.includes('leaves'),water=key==='wildWater';
+    const tint=id==='grass_block_top'?'#9bbf6f':plant&&id.includes('grass')?'#8cae60':water?'#80b9df':'#fff';
+    return mats[key]=new T.MeshLambertMaterial({map,transparent:glass||water,opacity:glass?.57:water?.73:1,depthWrite:!glass&&!water,alphaTest:leaf||plant?.42:0,side:plant?T.DoubleSide:T.FrontSide,color:tint,
+      emissive:flame?'#ffcb82':'#000',emissiveMap:flame?map:null,emissiveIntensity:flame?.68:0});
   }
   const adventureMats:Record<string,string>={spruce:'spruce_planks',spruceBark:'spruce_log',poplar:'poplar_log',cobble:'cobblestone',deepslate:'deepslate_bricks',greenGlass:'green_stained_glass',flowerBlue:'cornflower',cutFresh:'cut_copper',cutExposed:'exposed_cut_copper',cutWeathered:'weathered_cut_copper',cutOxidized:'oxidized_cut_copper',chiselFresh:'chiseled_copper',chiselExposed:'exposed_chiseled_copper',chiselWeathered:'weathered_chiseled_copper',chiselOxidized:'oxidized_chiseled_copper'};
   for(const [k,v] of Object.entries(adventureMats))packMat(k,v);
-  const materialFor=(key:string)=>mats[key]??(key.startsWith('pack:')?packMat(key,key.slice(5)):mats.stone2);
+  const materialFor=(key:string)=>mats[key]??(key.includes(':')?packMat(key,key.slice(key.indexOf(':')+1)):mats.stone2);
+  mats.fixtureChain=new T.MeshLambertMaterial({color:'#475362'});
+  const grassGeo=boxgeo.clone(),grassUv=grassGeo.getAttribute('uv');
+  // All six faces sample the atlas in a single instanced draw.
+  for(const [face,id] of ['folio_grass_side','folio_grass_side','folio_grass_top','dirt','folio_grass_side','folio_grass_side'].entries()){
+    const [tx,ty]=textureLocations[id];
+    for(let j=0;j<4;j++){
+      const i=face*4+j,u=grassUv.getX(i),v=grassUv.getY(i);
+      grassUv.setXY(i,(tx+.05+u*15.9)/atlasWidth,(atlasHeight-ty-15.95+v*15.9)/atlasHeight);
+    }
+  }
+  grassUv.needsUpdate=true;grassGeo.clearGroups();
+  mats['surface:grass']=new T.MeshLambertMaterial({map:pack});
   let scene=new T.Scene(), view:View='menu', active=false, selected=-1,last=0,raf=0,menuElapsed=0;
   let yaw=0,pitch=.035,x=0,z=1.8,feet=0,velocity=0,stride=0,attack=-1000,axis=[0,0],eyeY=1.67;
   let swimming=false;
@@ -128,7 +151,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       const border=build.border??8;
       for(let bz=-cz-border-3;bz<length-cz+border+3;bz++)for(let bx=-cx-border-3;bx<width-cx+border+3;bx++){
         if(bx>=-cx&&bx<width-cx&&bz>=-cz&&bz<length-cz){b('pack:dirt',bx,-.5,bz);continue}
-        b('pack:grass_block_top',bx,.5,bz);
+        b('surface:grass',bx,.5,bz);
         if(next==='home'&&rand(bx,bz)>.998&&(Math.abs(bx)>cx+5||bz<-cz-3))tree(bx,bz,1,4+Math.floor(rand(bz,bx)*3),['leaf','orange','yellow','red'][Math.floor(rand(bz,bx)*4)]);
       }
     }else if(next==='wilds'){
@@ -243,7 +266,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       const m=new T.SpriteMaterial({map,fog:false});transient.push(m);const label=new T.Sprite(m);label.position.set(s.x,y+1.99,s.z);label.scale.set(2.75,.43,1);label.userData.index=i;scene.add(label);targets.push(label);
     }
     for(const [key,matrices] of Object.entries(groups)){
-      const mesh=new T.InstancedMesh(boxgeo,materialFor(key),matrices.length);
+      const mesh=new T.InstancedMesh(key.startsWith('plant:')?plantGeo:key==='surface:grass'?grassGeo:boxgeo,materialFor(key),matrices.length);
       matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();scene.add(mesh);
     }
   }
@@ -451,7 +474,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     move(s:number,f:number){axis=[s,f]},
     swing(){attack=performance.now()},
     target(){return selected},
-    stop(){stopped=true;[hand,rig.group,portrait.group].forEach(disposePlayerModel);skin.texture.dispose();stream?.dispose();wildSaves.clear();selectOutline.geometry.dispose();selectOutline.material.dispose();scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});portraitRenderer?.dispose();portraitRenderer?.forceContextLoss();portraitRenderer?.domElement.remove();cancelAnimationFrame(raf);resize.disconnect();r.domElement.removeEventListener('webglcontextlost',contextLost);r.dispose();boxgeo.dispose();exhibitHit.dispose();Object.values(mats).forEach(m=>m.dispose());texs.concat(labels).forEach(t=>t.dispose());transient.forEach(m=>m.dispose());r.domElement.remove()},
+    stop(){stopped=true;[hand,rig.group,portrait.group].forEach(disposePlayerModel);skin.texture.dispose();stream?.dispose();wildSaves.clear();selectOutline.geometry.dispose();selectOutline.material.dispose();scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});portraitRenderer?.dispose();portraitRenderer?.forceContextLoss();portraitRenderer?.domElement.remove();cancelAnimationFrame(raf);resize.disconnect();r.domElement.removeEventListener('webglcontextlost',contextLost);r.dispose();boxgeo.dispose();plantGeo.dispose();grassGeo.dispose();exhibitHit.dispose();Object.values(mats).forEach(m=>m.dispose());texs.concat(labels).forEach(t=>t.dispose());transient.forEach(m=>m.dispose());r.domElement.remove()},
   };
 }
 
