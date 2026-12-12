@@ -18,3 +18,14 @@ Pinned asset source: https://github.com/mark-wiemer/mineclonia/tree/209ec2dc96ad
 Menu typeface: Minecraft Regular, copyright © 2017 Jacob Debono / JDGraphics Fonts. The embedded font is marked “Free for Commercial Use” and contains no embedding restriction.
 https://www.dafont.com/minecraft.font
 Source of the unchanged WOFF2 build: https://github.com/andrewwoan/woan-minecraft-folio
+
+Cabin structure: authored by Bhoomik Sevta; geometry converted from his supplied Litematica file.
+
+Shared authored/creative block atlas:
+Pixel Perfection Fidelity R2.0-88.97 for Java 26.2–26.3, originally XSSheep;
+maintained by souralien, with contributions credited in upstream .CREDITS.pdf.
+https://modrinth.com/resourcepack/pixel-perfection-fidelity/version/R2.0-88.97
+Upstream included .LICENSES.pdf declares CC BY-SA 4.0:
+https://creativecommons.org/licenses/by-sa/4.0/
+Used block PNGs only; assembled as a tile atlas and cropped the first frame
+of animated textures and resampled shelf-mushroom textures to 16 pixels. The atlas is distributed under CC BY-SA 4.0.

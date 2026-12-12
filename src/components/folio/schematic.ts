@@ -2,7 +2,7 @@
 // https://github.com/SpongePowered/Schematic-Specification/tree/master/versions
 // This importer never executes or exposes NBT entity/block-entity content.
 export type SchematicPoint = { x: number; y: number; z: number };
-export type SchematicBlock = SchematicPoint & { id: string };
+export type SchematicBlock = SchematicPoint & { id: string; properties?: Record<string,string> };
 export type Schematic = {
   version: 2 | 3;
   width: number;
@@ -180,12 +180,16 @@ export async function importSchematic(file: Blob): Promise<Schematic> {
   if (!(palette instanceof Map) || !(data instanceof Uint8Array) || !palette.size)
     fail('This schematic has no local block palette or block data.');
   const ids = new Map<number, string>();
+  const states = new Map<number,Record<string,string>>();
   for (const [state,index] of palette) {
     let id = state.split('[', 1)[0];
     if (!id.includes(':')) id = 'minecraft:' + id;
     if (!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(id) ||
         typeof index !== 'number' || index < 0 || ids.has(index)) fail();
     ids.set(index,id);
+    const suffix=state.match(/\[([^\]]*)\]$/)?.[1];
+    if(suffix)states.set(index,Object.fromEntries(suffix.split(',').map(v=>v.split('=',2)).filter(([key,value])=>key&&value&&/^[a-z0-9_]+$/.test(key)&&/^[a-z0-9_]+$/.test(value))));
+
   }
   const rawOffset = schem.get('Offset');
   const offset: Schematic['offset'] = Array.isArray(rawOffset)
@@ -207,7 +211,7 @@ export async function importSchematic(file: Blob): Promise<Schematic> {
     const x = i % width, y = Math.floor(i / layer), z = Math.floor(i / width) % length;
     if (blocks.length >= schematicLimits.solidBlocks)
       fail('Too many solid blocks. Split this build into selections of 50,000 blocks or fewer.');
-    blocks.push({x,y,z,id});
+    blocks.push({x,y,z,id,properties:states.get(index)});
     if (id === 'minecraft:target') {
       if (targets.length >= schematicLimits.targetBlocks)
         fail('Use at most 128 Target Blocks in one schematic.');

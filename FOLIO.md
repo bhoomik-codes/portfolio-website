@@ -16,3 +16,43 @@ Browser game references: [noa](https://github.com/fenomas/noa) for a dedicated v
 - **Wildermere:** choose a seed in Select World. The same seed reproduces its bounded terrain, tree layout and lake. WASD moves, Shift sprints, C crouches, Space jumps or swims, and F5 or V cycles first-person, third-person back, and third-person front views. On touch, use the on-screen camera and Jump / Swim controls.
 - **Creator Studio:** export a selected cuboid with WorldEdit `//copy` and `//schem save name`. Import a Sponge v2 or v3 `.schem` from Select World → Creator Studio. Plain Minecraft Target Blocks become exhibit anchors; leave two blocks of clearance above them and choose an existing exhibit for each marker. The preview starts outside the positive-Z edge facing toward the structure; leave an entrance on that edge or a path around it. The imported file and marker bindings stay in this session. Nothing is published. Send the final schematic, entrance direction and marker-to-exhibit list for a production world replacement.
 - Import approximates unsupported colors and block shapes; it ignores commands, entities and stateful block data. It does not read old MCEdit `.schematic` files or run Minecraft redstone. This is an explorer, not a survival or build editor.
+
+## Folio Edition 2.2
+
+**Authored rooms.** Register each room in `src/components/folio/venue.ts`. Set a raw
+`url` (a local Pages asset or a CORS-enabled HTTPS file), `format` (`litematic`
+or `schem`), optional `spawn` in exported local block coordinates, optional
+`border` margin, and a `markers` mapping from `x,y,z` to that room's exhibit
+index. The mesh uses the file's block palette and states. The Cabin URL points
+to the original block geometry with file author, editor metadata, and entities
+removed. Target Blocks are not drawn: their positions anchor the exhibits.
+Trophy Room and Redstone Lab keep their existing Adventure models until you
+supply separate files. The browser doesn't run Minecraft or simulate Redstone.
+
+Creator Studio accepts a local file or a raw HTTPS link (the host must permit CORS). It reads Litematica and Sponge v2/v3 with 2 MiB compressed,
+8 MiB unpacked, 128 blocks per axis, 50,000 visible blocks, and 256 actual block
+states per selection. Choose one exhibit per Target Block, then walk the preview.
+Common stairs, slabs, fences and panes use block state. Unsupported models or
+missing textures may look different from Java Edition.
+
+**Shared art.** Both the registered-room renderer and the Creative catalogue
+use `blocks-ppf.png`, a block-only atlas from [Pixel Perfection Fidelity for
+Java 26.3](https://modrinth.com/resourcepack/pixel-perfection-fidelity/version/R2.0-88.97).
+Run `python scripts/import-folio-block-pack.py pack.zip [extra_tile_name ...]`
+to update this selection from the same pack. The Creative catalogue derives
+its additional cube choices from the atlas rather than per-room code. Assets
+and changes are credited in `public/folio/CREDITS.txt`.
+
+**Wildermere Creative.** Seed defaults to a new random value each page load;
+enter the same seed to get the same base terrain. The world streams 16×16
+horizontal chunks around the player. Terrain uses seeded height/cave noise;
+only exposed faces are sent to WebGL; off-camera chunks beyond the load radius
+drop their generated blocks and GPU meshes. Sparse edit deltas remain in this
+page's RAM until refresh or close. No server or multiplayer. Worldgen design
+references: [noa’s browser voxel engine](https://github.com/fenomas/noa) for
+chunk lifecycle and [FastNoiseLite](https://github.com/Auburn/FastNoiseLite) for
+noise design. Folio's code is local and does not depend on either library.
+
+Left-click to break; right-click or F to place. E opens the searchable Creative
+block catalogue: pick a numbered hotbar slot, then pick its block. Desktop
+mouse wheel also changes slots. Touch uses the Break and Place buttons.
