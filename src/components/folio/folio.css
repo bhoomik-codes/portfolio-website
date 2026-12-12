@@ -125,11 +125,6 @@
 }
 @media(max-height:520px){.fg-title{gap:29px;padding-bottom:28px}.fg-logo h1{font-size:80px}.fg-logo strong{font-size:27px;margin-top:15px}.fg-titlebuttons{gap:5px}.fg-button{min-height:33px}.fg-listmenu{padding-block:14px;gap:10px}.fg-titlefooter{bottom:4px}.fg-touch{bottom:50px}.fg-touch .fg-stick{width:68px;height:68px}.fg-inventory{padding:7px}.fg-invwrap{--slot:min(4.1vh,38px);width:auto}.fg-player{min-height:66px}.fg-player svg{height:66px}}
 @media(prefers-reduced-motion:reduce){.folio-game *, .folio-game *:before, .folio-game *:after{animation:none!important;transition:none!important}.fg-progress i{width:100%}}
-.fg-held{position:absolute;right:clamp(17px,10vw,190px);bottom:clamp(100px,22vh,250px);width:clamp(56px,9vw,125px);height:clamp(56px,9vw,125px);transform:rotate(-21deg) skew(2deg);filter:drop-shadow(5px 8px 0 #1f1c266e);pointer-events:none}
-.fg-held svg{width:100%;height:100%}
-.fg-held.fg-swing{animation:fg-hit .25s ease}
-@keyframes fg-hit{50%{transform:translate(-4vw,-3vh) rotate(-44deg) scale(.89)}}
-@media(pointer:coarse){.fg-held{right:20vw;bottom:22vh;width:52px;height:52px;opacity:.94}}
 .fg-info{position:absolute;top:max(14px,env(safe-area-inset-top));right:15px;padding:6px 10px;border:2px solid #c0c4bc;background:#171c17c9;color:#fff;text-shadow:2px 2px #181c19;cursor:pointer}
 .fg-info:focus-visible,.fg-info:hover{outline:2px solid #f4f5e3;background:#41483b}
 .fg-credits{width:min(620px,calc(100vw - 24px));line-height:1.32}
@@ -142,3 +137,35 @@
 .fg-info.fg-enable-motion{left:15px;right:auto;font-size:clamp(12px,2.5vw,18px);max-width:calc(100% - 86px)}
 .folio-game[data-menu-motion="off"] .fg-logo>span{animation:none}
 @media(prefers-reduced-motion:reduce){.folio-game[data-menu-motion="on"] .fg-logo>span{animation:fg-splash 1.15s ease-in-out infinite!important}}
+
+/* Player studio and procedural world controls */
+.fg-listmenu>.fg-button{width:min(100%,340px)}
+.fg-listmenu .fg-list{max-height:49dvh}
+.fg-thumb.wilds{background:linear-gradient(154deg,#7e9e59 45%,#396980 48%,#274758 78%)}
+.fg-avatar{display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 65%,#2c383c 0%,#1d2529 44%,#131516 80%);touch-action:none;cursor:grab}
+.fg-avatar:active{cursor:grabbing}
+.fg-avatar canvas{height:100%;width:100%;display:block;image-rendering:pixelated}
+.fg-player.fg-avatar{height:clamp(88px,21dvh,185px);min-height:0}
+.fg-dressing,.fg-creator{width:min(610px,calc(100vw - 28px));max-height:calc(100dvh - 30px);overflow:auto;overscroll-behavior:contain}
+.fg-dressbody{display:grid;grid-template-columns:minmax(106px,1fr) minmax(140px,1.2fr);gap:12px;text-align:left;margin:5px 0}
+.fg-dressavatar{height:clamp(130px,37dvh,270px);border:1px solid #6b7875}
+.fg-dressavatar svg{width:min(70%,130px);height:90%}
+.fg-dresscontrols,.fg-seed label,.fg-markers label{display:grid;gap:6px;align-content:start}
+.fg-dresscontrols label{display:grid;gap:6px}
+.fg-dresscontrols p,.fg-local,.fg-creator small,.fg-dressing p{font-size:.79em;line-height:1.4}
+.fg-creator [role=status]:empty,.fg-dressing [role=status]:empty{display:none}
+.fg-file,.fg-seed input,.fg-dresscontrols select,.fg-markers select{color:#fff;background:#1e2224;border:1px solid #8f9289;min-height:33px;font:inherit;padding:5px 7px}
+.fg-file{display:grid;gap:7px;font-size:.87em;text-align:left}
+.fg-file input{width:100%;font:inherit;color:#d5dbca;font-size:.8em}
+.fg-file input::file-selector-button,.fg-invhelp button{border:1px solid #a5a295;background:#424145;color:#fff;padding:5px 9px;font:inherit;cursor:pointer}
+.fg-seed{display:flex;align-items:end;gap:6px;padding:6px 0;font-size:.9em}
+.fg-seed label{min-width:0;text-align:left}
+.fg-seed input{width:100%}
+.fg-seed .fg-button{min-height:33px;white-space:nowrap}
+.fg-markers{display:grid;gap:6px;max-height:23dvh;overflow:auto;padding-right:4px}
+.fg-markers label{grid-template-columns:1fr minmax(125px,1fr);align-items:center;text-align:left;font-size:.8em}
+.fg-invhelp{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:7px}
+.fg-invhelp button{font-size:.7em}
+@media(max-width:550px){.fg-listmenu .fg-list{max-height:45dvh}.fg-listmenu{gap:7px}.fg-worldrow{min-height:58px}.fg-dressing,.fg-creator{padding:12px 10px}.fg-dressbody{gap:7px}.fg-dresscontrols label,.fg-invhelp{font-size:.85em}}
+@media(max-height:520px){.fg-player.fg-avatar{height:80px}.fg-titlebuttons>.fg-button{min-height:33px}}
+.fg-pauseicon{display:inline-block;width:12px;height:13px;border-inline:3px solid #fff;filter:drop-shadow(2px 2px #20201e);vertical-align:middle}

@@ -1,18 +1,24 @@
 'use client';
 
 import {useEffect,useRef,useState} from 'react';
-import type {CSSProperties,PointerEvent, ReactNode} from 'react';
+import type {ChangeEvent, CSSProperties,PointerEvent, ReactNode} from 'react';
 import {Icon,Player,Brand} from './icons';
-import {publicResume,spots,worlds,type WorldId} from './data';
-import type {Engine,MenuMotionMode} from './engine';
+import {publicResume,spots,worlds,type Spot,type WorldId} from './data';
+import type {Engine,MenuMotionMode,PlayerView,SceneBuild} from './engine';
+import type {SkinModel} from './playerSkin';
+import type {Schematic} from './schematic';
 import './folio.css';
 
-type Screen='boot'|'title'|'worlds'|'social'|'terrain'|'play'|'pause'|'inventory'|'options'|'guide'|'exhibit'|'discoveries'|'info';
+type Screen='boot'|'title'|'worlds'|'social'|'terrain'|'play'|'pause'|'inventory'|'options'|'guide'|'exhibit'|'discoveries'|'info'|'dressing'|'studio';
+type PlayWorld=WorldId|'studio';
+const viewNames=['First person','Third person · back','Third person · front'] as const;
+const curated=worlds.flatMap(w=>spots[w.id]);
+const makerName='Schematic Preview';
 const HREF='/portfolio-website/portfolio';
 const splashLines=[
  'Built block by block!', 'Punch a project!', 'No creepers. Probably.', 'Now with 99° FOV!',
  'Press E. There’s loot.', 'Local AI. Local blocks.', 'A wild résumé appears!',
- 'Spawned in Jaipur!', 'One more build!', 'Still in adventure mode!', 'Three worlds to explore!',
+ 'Spawned in Jaipur!', 'One more build!', 'Still in adventure mode!', 'Wildermere awaits!',
 ];
 const splashKey='bixpurr-last-title-splash';
 const motionKey='bixpurr-menu-motion';
@@ -33,10 +39,18 @@ function Stone({children,onClick,href,disabled=false,download=false}:{
  <button className="fg-button" disabled={disabled} type="button" onClick={onClick}>{children}</button>;
 }
 export default function Folio(){
- const [screen,setScreen]=useState<Screen>('boot'),[world,setWorld]=useState<WorldId>('home'),[pick,setPick]=useState<WorldId>('home');
+ const [screen,setScreen]=useState<Screen>('boot'),[world,setWorld]=useState<PlayWorld>('home'),[pick,setPick]=useState<WorldId>('home');
  const [returnTo,setReturnTo]=useState<Screen>('title'),[socialBack,setSocialBack]=useState<Screen>('title');
  const [selected,setSelected]=useState(0),[aim,setAim]=useState(-1),[opened,setOpened]=useState(-1);
  const [visits,setVisits]=useState<string[]>([]),[fov,setFov]=useState(99),[available,setAvailable]=useState(true),[query,setQuery]=useState('');
+ const [swimming,setSwimming]=useState(false);
+ const [view,setView]=useState<PlayerView>(0),[skinModel,setSkinModel]=useState<SkinModel>('classic');
+ const [skinState,setSkinState]=useState(''),[skinBusy,setSkinBusy]=useState(false),[skinApplied,setSkinApplied]=useState(false);
+ const [dressingBack,setDressingBack]=useState<Screen>('title'),[portraitOk,setPortraitOk]=useState(true);
+ const [seed,setSeed]=useState('Wildermere');
+ const [schematic,setSchematic]=useState<Schematic|null>(null),[buildName,setBuildName]=useState(''),[buildState,setBuildState]=useState(''),[buildBusy,setBuildBusy]=useState(false);
+ const [assign,setAssign]=useState<Record<number,number>>({}),[studioExhibits,setStudioExhibits]=useState<Spot[]>([]);
+ const portrait=useRef<HTMLDivElement>(null),portraitDrag=useRef<number|null>(null);
  const [toast,setToast]=useState(''),[swing,setSwing]=useState(false);
  const [splash,setSplash]=useState(splashLines[0]),lastSplash=useRef('');
  const [menuMotion,setMenuMotion]=useState<MenuMotionMode>('system'),[systemReduced,setSystemReduced]=useState(false);
@@ -51,6 +65,7 @@ export default function Folio(){
    const frame=requestAnimationFrame(()=>{
      sync();
      try {
+       setSeed(localStorage.getItem('bixpurr-terrain-seed')||'Wildermere');
        const saved=localStorage.getItem(motionKey);
        if(saved==='on'||saved==='off'||saved==='system')setMenuMotion(saved);
      }catch{}
@@ -68,7 +83,9 @@ export default function Folio(){
      try{
        await Promise.race([Promise.all([document.fonts.load('600 34px FolioPixel'),document.fonts.load('34px FolioUI')]),new Promise(resolve=>window.setTimeout(resolve,1600))]);
        const {boot}=await import('./engine');if(!alive||!host.current)return;
-       engine.current=boot(host.current,setAim,()=>{setAvailable(false);setScreen('title');if(document.pointerLockElement===surface.current)document.exitPointerLock?.();});
+       const api=boot(host.current,setAim,()=>{setAvailable(false);setScreen('title');if(document.pointerLockElement===surface.current)document.exitPointerLock?.();},setSwimming);
+       engine.current=api;
+       void api.restore().then(model=>{if(alive&&model){setSkinModel(model);setSkinApplied(true);setSkinState('Saved skin loaded.')}});
      }catch(error){console.error("Folio renderer failed:",error);if(alive)setAvailable(false)}
      finally{ready=true;finish()}
    })();
@@ -102,12 +119,54 @@ export default function Folio(){
    return()=>{document.removeEventListener('pointerlockchange',lockChanged);document.removeEventListener('mousemove',look)};
  },[]);
  function say(s:string){setToast(s);window.clearTimeout(messageTimer.current);messageTimer.current=window.setTimeout(()=>setToast(''),2600);}
- function join(id:WorldId){
+ useEffect(()=>{
+   if(screen!=='dressing'&&screen!=='inventory')return;
+   const frame=requestAnimationFrame(()=>setPortraitOk(engine.current?.portrait(portrait.current)??false));
+   return()=>{cancelAnimationFrame(frame);engine.current?.portrait(null);portraitDrag.current=null};
+ },[screen]);
+ function perspective(){
+   const next=((view+1)%3) as PlayerView;
+   engine.current?.perspective(next);setView(next);say(viewNames[next]);
+ }
+ function dressing(from:Screen){setDressingBack(from);setScreen('dressing')}
+ async function uploadSkin(e:ChangeEvent<HTMLInputElement>){
+   const file=e.currentTarget.files?.[0],api=engine.current;e.currentTarget.value='';
+   if(!file||!api)return;
+   setSkinBusy(true);setSkinState('');
+   try{
+     const saved=await api.importSkin(file,skinModel);
+     setSkinApplied(true);setSkinState(saved?'Skin applied and saved on this device.':'Skin applied for this session only.');
+   }catch(error){setSkinState(error instanceof Error?error.message:'Could not read this skin.');}
+   finally{setSkinBusy(false)}
+ }
+ async function uploadBuild(e:ChangeEvent<HTMLInputElement>){
+   const file=e.currentTarget.files?.[0];e.currentTarget.value='';
+   if(!file)return;
+   setBuildBusy(true);setBuildState('');
+   try {
+     const {importSchematic}=await import('./schematic');const next=await importSchematic(file);
+     setSchematic(next);setBuildName(file.name.slice(0,90));setAssign({});
+     if(!next.targets.length)setBuildState('No Target Blocks found. You can still walk through the build.');
+   }catch(error){setBuildState(error instanceof Error?error.message:'Could not read this schematic.');}
+   finally{setBuildBusy(false)}
+ }
+ function launchPreview(){
+   if(!schematic)return;
+   const exhibits:Spot[]=schematic.targets.map((marker,i)=>{
+     const entry=assign[i]===undefined?null:curated[assign[i]];
+     return {title:entry?.title??'Target '+(i+1),detail:entry?.detail??'Unmapped Target Block. Assign an exhibit in Creator Studio.',icon:entry?.icon??'gem',color:entry?.color??'#ffbf77',href:entry?.href,x:marker.x-Math.floor(schematic.width/2),y:marker.y,z:marker.z-Math.floor(schematic.length/2)};
+   });
+   setStudioExhibits(exhibits);
+   join('studio',{schematic,exhibits});
+ }
+ function join(id:PlayWorld,build?:SceneBuild){
    if(!engine.current||!available)return;
-   window.clearTimeout(timer.current);engine.current.active(false);setScreen('terrain');setOpened(-1);setAim(-1);setWorld(id);setPick(id);setToast('');
+   window.clearTimeout(timer.current);engine.current.active(false);setScreen('terrain');setOpened(-1);setAim(-1);setWorld(id);if(id!=='studio')setPick(id);setToast('');
    timer.current=window.setTimeout(()=>{
      const frame=engine.current;if(!frame)return;
-     frame.world(id,status.current.fov);setScreen('play');say('WASD to move · E for inventory');
+     const text=seed.trim()||'Wildermere';
+     if(id==='wilds')try{localStorage.setItem('bixpurr-terrain-seed',text)}catch{}
+     frame.world(id,status.current.fov,text,build);setScreen('play');say(id==='wilds'?'Follow the trail to the lake':id==='studio'?'Target Blocks mark exhibits':'WASD to move · E for inventory');
    },540);
  }
  function title(){
@@ -130,8 +189,8 @@ export default function Folio(){
  function mark(index:number){const id=world+':'+index;setVisits(old=>{if(old.includes(id))return old;const next=[...old,id];try{localStorage.setItem('folio-visits',JSON.stringify(next))}catch{}return next});}
  function inspect(index:number,openRepo=false){
    if(index<0)return;
-   const spot=spots[world][index];if(!spot)return;
-   mark(index);if(openRepo&&spot.href){window.open(spot.href,'_blank','noopener,noreferrer');return;}
+   const spot=(world==='studio'?studioExhibits:spots[world])[index];if(!spot)return;
+   if(world!=='studio')mark(index);if(openRepo&&spot.href){window.open(spot.href,'_blank','noopener,noreferrer');return;}
    setOpened(index);setScreen('exhibit');
  }
  function punch(){
@@ -155,21 +214,24 @@ export default function Folio(){
    if(screen==='pause'||screen==='inventory'||screen==='exhibit'){setScreen('play');return}
    if(screen==='options'||screen==='guide'||screen==='discoveries'||screen==='info'){setScreen(returnTo);return}
    if(screen==='social'){setScreen(socialBack);return}
+   if(screen==='dressing'){setScreen(dressingBack);return}
+   if(screen==='studio'){setScreen('worlds');return}
    if(screen==='worlds')title();
  }
  useEffect(()=>{
    function key(e:KeyboardEvent){
-     if(e.altKey||e.ctrlKey||e.metaKey)return;
+     if(e.altKey||e.metaKey||(e.ctrlKey&&screen!=='play'))return;
      if(e.key==='Escape'){if(screen!=='title'&&screen!=='boot'){e.preventDefault();escape()}return}
-     if(e.target instanceof HTMLInputElement)return;
+     if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;
      if(screen==='inventory'&&e.key.toLowerCase()==='e'){setScreen('play');return}
      if(screen!=='play')return;
      const k=e.key.toLowerCase();
+     if(k==='f5'||k==='v'){e.preventDefault();if(!e.repeat)perspective();return}
      if(k==='e'){e.preventDefault();if(!e.repeat)setScreen('inventory');return}
      if(k==='f'){e.preventDefault();if(!e.repeat)activateItem();return}
      if(k==='r'){e.preventDefault();if(!e.repeat)inspect(engine.current?.target()??-1);return}
      if(/^[1-9]$/.test(k)){e.preventDefault();setSelected(Number(k)-1);return}
-     if('wasd'.includes(k)||k.startsWith('arrow')||k===' '||k==='shift'){e.preventDefault();engine.current?.key(k,true);}
+     if('wasd'.includes(k)||k.startsWith('arrow')||k===' '||k==='shift'||k==='control'||k==='c'){e.preventDefault();engine.current?.key(k,true);}
    }
    const up=(e:KeyboardEvent)=>engine.current?.key(e.key.toLowerCase(),false);
    window.addEventListener('keydown',key);window.addEventListener('keyup',up);
@@ -191,10 +253,12 @@ export default function Folio(){
  }
  function stopJoy(e:PointerEvent<HTMLButtonElement>){if(e.pointerId===stick.current){stick.current=-1;engine.current?.move(0,0);e.currentTarget.style.setProperty('--jx','0px');e.currentTarget.style.setProperty('--jy','0px')}}
  const hot=(inventory=false)=> <div className={'fg-hot'+(inventory?' is-inv':'')} aria-label="Nine-slot hotbar">{items.map((i,n)=><button key={i.name} type="button" title={i.name} aria-label={i.name} aria-pressed={selected===n} onClick={()=>inventory?activateItem(n):setSelected(n)} onContextMenu={e=>{e.preventDefault();activateItem(n)}}><Icon name={i.icon}/>{!inventory&&<small>{n+1}</small>}</button>)}</div>;
- const chosen=worlds.find(w=>w.id===pick)!;const current=worlds.find(w=>w.id===world)!;
+ const chosen=worlds.find(w=>w.id===pick)!;const currentName=world==='studio'?makerName:worlds.find(w=>w.id===world)!.name;
+ const displays=world==='studio'?studioExhibits:spots[world];
+ const avatarPanel=(className:string)=><div ref={portrait} className={className} aria-label="3D player model. Drag to rotate." onPointerDown={e=>{portraitDrag.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(portraitDrag.current===null)return;engine.current?.rotatePortrait(e.clientX-portraitDrag.current);portraitDrag.current=e.clientX}} onLostPointerCapture={()=>{portraitDrag.current=null}} onPointerUp={()=>{portraitDrag.current=null}}>{!portraitOk&&<Player/>}</div>;
  const panel=['pause','inventory','exhibit'].includes(screen);
- const shown=opened>=0?spots[world][opened]:null;
- return <main className="folio-game" data-screen={screen} data-scene={world} data-menu-motion={menuMotion}>
+ const shown=opened>=0?displays[opened]:null;
+ return <main className="folio-game" data-screen={screen} data-scene={world} data-menu-motion={menuMotion} data-perspective={view}>
    <a ref={resume} href={publicResume} download hidden>Download résumé</a>
    <div ref={host} className="fg-canvas" aria-hidden="true"/>
    {screen==='boot'&&<div className="fg-boot"><div className="fg-bootmark"><Icon name="cabin"/><strong>BIXPURR</strong><span>FOLIO STUDIO</span></div><div className="fg-progress"><i/></div><span>Starting game…</span></div>}
@@ -207,9 +271,10 @@ export default function Folio(){
        <Stone onClick={()=>{setSocialBack('title');setScreen('social')}}>Social Servers</Stone>
        <Stone href={publicResume} download>Download Résumé</Stone>
        <div className="fg-row"><Stone onClick={()=>options('title')}>Options…</Stone><Stone onClick={()=>guide('title')}>How to Play</Stone></div>
+       <Stone disabled={!available} onClick={()=>dressing('title')}>Dressing Room</Stone>
      </div>
      {!available&&<p className="fg-fallback">3D unavailable in this browser. <a href={HREF}>Open the portfolio index</a>.</p>}
-     <footer className="fg-titlefooter"><span>Folio Edition 2.0</span><span>Unofficial · Bhoomik Sevta</span></footer>
+     <footer className="fg-titlefooter"><span>Folio Edition 2.1</span><span>Unofficial · Bhoomik Sevta</span></footer>
    </div>}
    {screen==='worlds'&&<div className="fg-menu fg-listmenu">
      <h2>Select World</h2>
@@ -217,26 +282,27 @@ export default function Folio(){
        <span className={'fg-thumb '+w.id}><Icon name={w.icon}/></span><span><strong>{w.name}</strong><small>{w.sub}</small><small>{w.seed} · Adventure</small></span>
      </button>)}</div>
      {!available&&<p>3D unavailable. <a href={HREF}>View portfolio instead</a>.</p>}
+     {pick==='wilds'&&<div className="fg-seed"><label>World Seed<input value={seed} maxLength={64} onChange={e=>setSeed(e.target.value)} placeholder="Wildermere"/></label><Stone onClick={()=>setSeed(String(crypto.getRandomValues(new Uint32Array(1))[0]))}>Randomize</Stone></div>}
      <div className="fg-row"><Stone disabled={!available} onClick={()=>join(chosen.id)}>Play Selected World</Stone><Stone onClick={title}>Back</Stone></div>
+     <Stone disabled={!available} onClick={()=>setScreen('studio')}>Creator Studio</Stone>
    </div>}
    {screen==='social'&&<div className="fg-menu fg-listmenu"><h2>Social Servers</h2>
      <div className="fg-list">{socials.map(s=>{const body=<><span className="fg-socialicon"><Brand name={s.name}/></span><span><strong>{s.name}</strong><small>{s.detail}</small></span><small className={s.href?'fg-online':'fg-offline'}>{s.href?'● Link ready':'○ Not configured'}</small></>;return s.href?<a className="fg-worldrow" key={s.name} href={s.href} target="_blank" rel="noopener noreferrer">{body}</a>:<div className="fg-worldrow" key={s.name}>{body}</div>})}</div>
      <div className="fg-row"><Stone onClick={()=>setScreen(socialBack)}>Back</Stone></div>
    </div>}
-   {screen==='terrain'&&<div className="fg-menu fg-terrain" role="status"><h2>Loading terrain…</h2><div className="fg-chunks">{Array.from({length:81},(_,n)=><i key={n} style={{'--d':(Math.max(Math.abs(n%9-4),Math.abs(Math.floor(n/9)-4)))*70+'ms'} as CSSProperties}/>)}</div><p>{current.name}</p></div>}
+   {screen==='terrain'&&<div className="fg-menu fg-terrain" role="status"><h2>Loading terrain…</h2><div className="fg-chunks">{Array.from({length:81},(_,n)=><i key={n} style={{'--d':(Math.max(Math.abs(n%9-4),Math.abs(Math.floor(n/9)-4)))*70+'ms'} as CSSProperties}/>)}</div><p>{currentName}</p></div>}
    {screen==='play'&&<>
      <div ref={surface} className="fg-surface" tabIndex={0} aria-label="Play area. WASD to move, drag to look, E inventory, Escape menu."
        onPointerDown={dragStart} onPointerMove={drag} onPointerUp={dragEnd} onPointerCancel={dragEnd}
        onContextMenu={e=>{e.preventDefault();activateItem()}}
        onClick={e=>{if(matchMedia('(pointer:coarse)').matches)return;if(aim>=0){punch();return}if(Math.abs(e.movementX)+Math.abs(e.movementY)<5){punch();lookLock()}}}/>
-     <div className="fg-top"><span>{current.name}</span><div><button onClick={()=>setScreen('inventory')} aria-label="Open inventory">E</button><button onClick={()=>setScreen('pause')} aria-label="Pause game">Ⅱ</button></div></div>
-     <span className={'fg-cross'+(aim>=0?' fg-focus':'')+(swing?' fg-hit':'')} aria-hidden="true"/>
-     {aim>=0&&<div className="fg-target"><strong>{spots[world][aim].title}</strong><span>Click to {spots[world][aim].href?'open repo':'inspect'} · R to read</span></div>}
+     <div className="fg-top"><span>{currentName}{swimming?' · Swimming':''}</span><div><button onClick={perspective} aria-label={'Change camera: '+viewNames[view]}>◉</button><button onClick={()=>setScreen('inventory')} aria-label="Open inventory">E</button><button onClick={()=>setScreen('pause')} aria-label="Pause game"><span className="fg-pauseicon" aria-hidden="true"/></button></div></div>
+     {view!==2&&<span className={'fg-cross'+(aim>=0?' fg-focus':'')+(swing?' fg-hit':'')} aria-hidden="true"/>}
+     {aim>=0&&displays[aim]&&<div className="fg-target"><strong>{displays[aim].title}</strong><span>Click to {displays[aim].href?'open repo':'inspect'} · R to read</span></div>}
      <div className="fg-touch">
       <button aria-label="Drag joystick to move" className="fg-stick" onPointerDown={e=>{if(stick.current!==-1)return;stick.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);joy(e)}} onPointerMove={joy} onPointerUp={stopJoy} onPointerCancel={stopJoy} onLostPointerCapture={stopJoy}><i/></button>
-      <div><button onClick={punch}>Punch</button><button onClick={()=>activateItem()}>Use</button></div>
+      <div><button onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);engine.current?.jump(true)}} onPointerUp={()=>engine.current?.jump(false)} onLostPointerCapture={()=>engine.current?.jump(false)} onPointerCancel={()=>engine.current?.jump(false)}>Jump / Swim</button><button onClick={punch}>Punch</button><button onClick={()=>activateItem()}>Use</button></div>
      </div>
-     <div className={'fg-held'+(swing?' fg-swing':'')} aria-hidden="true"><Icon name={items[selected].icon}/></div>
      <div className="fg-hud">
        <span aria-live="polite" className="fg-itemname">{toast||items[selected].name}</span>
        <div className="fg-meters" aria-hidden="true"><span>♥♥♥♥♥♥♥♥♥♥</span><span>◆◆◆◆◆◆◆◆◆◆</span></div>
@@ -248,20 +314,44 @@ export default function Folio(){
      <Stone onClick={()=>setScreen('play')}>Back to Game</Stone>
      <div className="fg-row"><Stone onClick={()=>discovery('pause')}>Discoveries</Stone><Stone onClick={()=>setScreen('inventory')}>Inventory</Stone></div>
      <div className="fg-row"><Stone onClick={()=>options('pause')}>Options…</Stone><Stone onClick={()=>setScreen('worlds')}>Change World</Stone></div>
+     {world==='studio'&&<Stone onClick={()=>setScreen('studio')}>Back to Creator Studio</Stone>}
      <Stone onClick={title}>Save &amp; Quit to Title</Stone>
    </section>}
    {screen==='inventory'&&<section className="fg-invwrap" aria-label="Inventory">
      <div className="fg-recipe"><label>Search inventory<input placeholder="Search…" value={query} onChange={e=>setQuery(e.target.value)}/></label><div className="fg-recipes">{items.map((i,n)=>i.name.toLowerCase().includes(query.toLowerCase())&&<button key={i.name} type="button" title={i.name} aria-label={'Use '+i.name} onClick={()=>activateItem(n)}><Icon name={i.icon}/></button>)}</div></div>
      <div className="fg-inventory"><header><h2>Inventory</h2><button type="button" aria-label="Close inventory" onClick={()=>setScreen('play')}>×</button></header>
-       <div className="fg-invtop"><div className="fg-armor">{['◇','♧','□','▧'].map(s=><span key={s}>{s}</span>)}</div><div className="fg-player"><Player/></div><div className="fg-crafting">Portfolio<div><Icon name={items[selected].icon}/></div><span>{items[selected].name}</span></div></div>
+       <div className="fg-invtop"><div className="fg-armor">{['◇','♧','□','▧'].map(s=><span key={s}>{s}</span>)}</div>{avatarPanel('fg-player fg-avatar')}<div className="fg-crafting">Portfolio<div><Icon name={items[selected].icon}/></div><span>{items[selected].name}</span></div></div>
        <div className="fg-grid" aria-hidden="true">{Array.from({length:27},(_,i)=><i key={i}/>)}</div>{hot(true)}
-       <small>Click an item to use it.</small>
+       <div className="fg-invhelp"><small>Click an item to use it.</small><button type="button" onClick={()=>dressing('inventory')}>Change Skin</button></div>
      </div>
    </section>}
    {screen==='exhibit'&&shown&&<section className="fg-pause fg-exhibit"><Icon name={shown.icon}/><h2>{shown.title}</h2><p>{shown.detail}</p>{shown.href&&<a className="fg-button" href={shown.href} target="_blank" rel="noopener noreferrer">Open project ↗</a>}<Stone onClick={()=>setScreen('play')}>Back to Game</Stone></section>}
    {screen==='options'&&<section className="fg-menu"><div className="fg-pause"><h2>Options</h2><Stone onClick={()=>updateMenuMotion(menuMotion==='system'?'on':menuMotion==='on'?'off':'system')}>Menu Animations: {menuMotionLabel}</Stone><label className="fg-range">FOV: {fov}<input type="range" min="70" max="110" value={fov} onChange={e=>{const n=Number(e.target.value);setFov(n);engine.current?.fov(n)}}/></label><Stone onClick={()=>{setFov(99);engine.current?.fov(99)}}>Reset FOV to 99</Stone><Stone onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void document.querySelector('main.folio-game')?.requestFullscreen?.().catch(()=>say('Fullscreen not supported'))}}>Toggle Browser Fullscreen</Stone><Stone onClick={()=>setScreen(returnTo)}>Done</Stone>{toast&&<p role="status">{toast}</p>}</div></section>}
+   {screen==='dressing'&&<section className="fg-menu"><div className="fg-pause fg-dressing">
+     <h2>Dressing Room</h2>
+     <p>Import a Minecraft Java skin. Drag your model to turn it.</p>
+     <div className="fg-dressbody">{avatarPanel('fg-avatar fg-dressavatar')}<div className="fg-dresscontrols">
+       <label>Arm style<select value={skinModel} disabled={skinBusy} onChange={e=>setSkinModel(e.target.value as SkinModel)}><option value="classic">Classic · 4 px</option><option value="slim">Slim · 3 px</option></select></label>
+       <label className="fg-file">Import Skin PNG<input type="file" aria-label="Import Skin PNG" accept="image/png,.png" onChange={uploadSkin} disabled={skinBusy}/></label>
+       <p>64 × 64 PNG, or legacy 64 × 32 with Classic arms. Choose the arm style before importing.</p>
+       <Stone disabled={skinBusy||!skinApplied} onClick={()=>{engine.current?.resetSkin();setSkinApplied(false);setSkinModel('classic');setSkinState('Original Folio skin restored.')}}>Reset Skin</Stone>
+     </div></div>
+     <p className="fg-local">Skins stay in this browser. Nothing is uploaded.</p>
+     <p role="status">{skinBusy?'Reading skin…':skinState}</p>
+     <Stone onClick={()=>setScreen(dressingBack)}>Done</Stone>
+   </div></section>}
+   {screen==='studio'&&<section className="fg-menu"><div className="fg-pause fg-creator">
+     <h2>Creator Studio</h2><p>Preview a WorldEdit build without touching the live worlds.</p>
+     <label className="fg-file">Import Schematic<input type="file" aria-label="Import Schematic" accept=".schem,application/gzip" disabled={buildBusy} onChange={uploadBuild}/></label>
+     <p className="fg-local">Sponge .schem v2/v3 · Preview only · No upload</p>
+     {schematic&&<><strong>{buildName}</strong><small>{schematic.width} × {schematic.height} × {schematic.length} · {schematic.targets.length} Target Blocks</small>
+       <div className="fg-markers">{schematic.targets.map((m,i)=><label key={m.x+':'+m.y+':'+m.z}>Target {i+1} · {m.x}, {m.y}, {m.z}<select aria-label={'Assign Target '+(i+1)} value={assign[i]??''} onChange={e=>{const n=e.target.value;setAssign(old=>{const next={...old};if(n==='')delete next[i];else next[i]=Number(n);return next})}}><option value="">Unmapped</option>{curated.map((spot,index)=><option key={index} value={index}>{spot.title}</option>)}</select></label>)}</div>
+       <small>Block colors are approximated. Redstone, entities and complex block shapes are not simulated.</small></>}
+     <p role="status">{buildBusy?'Reading schematic…':buildState}</p>
+     <div className="fg-row"><Stone disabled={!schematic||buildBusy} onClick={launchPreview}>Walk Through Build</Stone><Stone onClick={()=>setScreen('worlds')}>Back</Stone></div>
+   </div></section>}
    {screen==='info'&&<section className="fg-menu"><div className="fg-pause fg-exhibit fg-credits"><h2>Information</h2>
-     <p>Folio Edition is a first-person game by Bhoomik Sevta. The cabin, stronghold and lab were built for this game. It isn’t an official Minecraft release.</p>
+     <p>Folio Edition is a browser game by Bhoomik Sevta. The cabin, stronghold and lab were built for this game. It isn’t an official Minecraft release.</p>
      <h3>Soundtrack</h3>
      <p><a href="https://c418.bandcamp.com/album/minecraft-volume-alpha" target="_blank" rel="noopener noreferrer">Listen to C418’s Minecraft: Volume Alpha ↗</a> · Official album on Bandcamp.</p>
      <h3>Inspiration &amp; resources</h3>
@@ -273,7 +363,8 @@ export default function Folio(){
        <li><a href="/portfolio-website/folio/CREDITS.txt" target="_blank" rel="noopener noreferrer">Full asset credits</a> · Licenses and pinned sources.</li>
      </ul><Stone onClick={()=>setScreen(returnTo)}>Back</Stone>
    </div></section>}
-   {screen==='guide'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>How to Play</h2><p>WASD moves. Click to capture the mouse, or drag the view to look around. Space jumps and Shift sprints.</p><p>1–9 selects an item. Right-click or F uses it. Point at a display and click to open it, or press R to read it. E opens inventory and Esc pauses.</p><p>On a phone: drag the left joystick to move, swipe the scene to look, and tap Use or Punch.</p><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
+   {screen==='guide'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>How to Play</h2><p>WASD moves. Click to capture the mouse, or drag the view to look around. Space jumps or swims, Shift sprints, and C crouches. Press F5 or V to switch camera views.</p><p>1–9 selects an item. Right-click or F uses it. Point at a display and click to open it, or press R to read it. E opens inventory and Esc pauses.</p><p>On a phone: drag the left joystick to move, swipe the scene to look, and tap Jump / Swim, Use or Punch. Tap the camera icon to switch view.</p><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
    {screen==='discoveries'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>Discoveries</h2><p>{visits.length} of {Object.values(spots).flat().length} displays found</p><ul>{worlds.flatMap(w=>spots[w.id].map((s,i)=>visits.includes(w.id+':'+i)?<li key={w.id+':'+i}>{s.title}</li>:null))}</ul><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
  </main>;
 }
+

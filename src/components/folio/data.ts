@@ -3,6 +3,7 @@ export { publicResume } from '../overworld/exhibits';
 export const worlds = [
   { id:'home', name:'Home', sub:'Builder’s Cabin · About me', seed:'Autumn forest', icon:'cabin' },
   { id:'trophy', name:'Trophy Room', sub:'Projects · Hackathons · Awards', seed:'Mountain stronghold', icon:'trophy' },
+  { id:'wilds', name:'Wildermere', sub:'Seeded hills · Forest trails · Swimmable lake', seed:'Custom seed', icon:'compass' },
   { id:'lab', name:'Redstone Lab', sub:'Experiments · Smaller builds', seed:'Deep cavern', icon:'lab' },
 ] as const;
 export type WorldId = typeof worlds[number]['id'];
@@ -18,5 +19,6 @@ export const spots:Record<WorldId,Spot[]> = {
     ...exhibits.slice(0,4).map((e,i)=>p(e.title,e.detail,['gem','shield','star','book'][i],i%2===0?-3.25:3.25,-18-Math.floor(i/2)*5,e.color,e.href??undefined)),
     ...realmAwards.map((a,i)=>p(a.title,a.mark+' · '+a.detail,'trophy',(i-1)*3,-27,'#ffd36d')),
   ],
+  wilds:[],
   lab:hallShelf.map((e,i)=>p(e.title,e.detail,'gem',(i%2===0?-1:1)*3,-7-Math.floor(i/2)*5,'#9ce6ff',e.href)),
 };
