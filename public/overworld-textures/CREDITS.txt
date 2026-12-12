@@ -1,0 +1,5 @@
+Kenney Vleugels / Kenney – Voxel Pack (CC0 1.0)
+Official pack: https://kenney.nl/assets/voxel-pack
+Author mirror: https://opengameart.org/content/voxel-pack
+Original PNG/Tiles/grass_top.png is served as grass.png; dirt.png, stone.png, and wood.png are unchanged.
+LICENSE-KENNEY.txt is the license from the original archive. No Minecraft game textures are used.

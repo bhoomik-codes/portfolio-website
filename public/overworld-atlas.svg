@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420" role="img" aria-label="Original voxel island relief map">
+<defs>
+<linearGradient id="top" x2=".4" y2="1"><stop stop-color="#9cb07e"/><stop offset="1" stop-color="#4d7864"/></linearGradient>
+<linearGradient id="rock" x2="0" y2="1"><stop stop-color="#926e67"/><stop offset="1" stop-color="#47405a"/></linearGradient>
+<pattern id="pix" width="40" height="20" patternUnits="userSpaceOnUse"><path d="m0 10 20-10 20 10-20 10z" fill="none" stroke="#e5e6bc" stroke-opacity=".25"/></pattern>
+</defs>
+<g opacity=".57" shape-rendering="crispEdges" fill="#d5abb7"><path d="M37 270h40v-14h52v-13h62v29h-41v15H37z"/><path d="M540 299h53v-22h60v-12h34v29h-31v23H540z"/><path d="M628 187h45v-14h45v28h-90z"/></g>
+<path fill="url(#rock)" d="m360 113 255 123-38 53-69 36-68 42-80 15-70-20-94-47-83-47-8-39z"/>
+<path fill="#58485d" d="m360 350 80-22 81-39 94-53-38 53-69 36-68 42-80 15z"/>
+<path fill="url(#top)" d="m360 112 68 25 33 18 55 22 13 11 52 22 34 26-74 38-41 12-41 24-40 12-59 26-49-25-61-23-33-19-53-19-59-32 58-34 42-16 47-26 31-11z"/>
+<path fill="url(#pix)" d="m360 112 68 25 33 18 55 22 13 11 52 22 34 26-74 38-41 12-41 24-40 12-59 26-49-25-61-23-33-19-53-19-59-32 58-34 42-16 47-26 31-11z"/>
+<path fill="none" stroke="#d2b482" stroke-width="13" d="M360 155v157m-139-83 139-3 155 13m-156 18-106 33m108-35 116 29"/>
+<g fill="#6a5776"><path d="M183 224l35 18 36-18v-44l-36-17-35 17z"/><path d="M453 206l42 20 41-20v-52l-41-15-42 15z"/><path d="M248 294l45 19 48-19v-39l-48-21-45 21z"/><path d="M417 287l46 23 49-23v-41l-49-20-46 20z"/></g>
+<path fill="#ffc885" d="M175 183v-14h6v-15h10v-13h15v-14h25v14h16v13h9v15h6v14l-44 22z"/>
+<path fill="#9fe4cc" d="m450 148 39-16 46 15v17l-34-5v44l-13-5v-45l-17 8v43l-21-9z"/>
+<path fill="#b884c8" d="m242 253 49-42 51 42-48 26z"/>
+<path fill="#d99793" d="m410 246 53-25 55 25v13l-54 25-54-25z"/>
+<path fill="#ffe097" d="M350 135h22v22h-8v10h12v9h-30v-9h10v-10h-6z"/>
+<g fill="#ffdf88"><path d="M214 210h9v13h-9zM479 169h9v12h-9zM310 277h9v12h-9zM456 281h9v12h-9zM357 224h8v12h-8z"/></g>
+<g fill="#446d61"><path d="M167 219h25v28h-25zM525 252h28v31h-28zM541 189h23v27h-23zM282 157h24v21h-24zM245 190h26v20h-26z"/></g>
+<g fill="#a996ca"><path d="M151 211h29v23h-29zM549 179h26v22h-26zM269 142h26v24h-26zM547 254h28v25h-28z"/></g>
+</svg>

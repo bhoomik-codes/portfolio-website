@@ -1,4 +1,6 @@
 import Image from 'next/image';
+import Overworld from '@/components/overworld/Overworld';
+import { hallShelf, realmAwards } from '@/components/overworld/exhibits';
 
 const base = '/portfolio-website';
 const resume = `${base}/files/BhoomikSevta_Resume.pdf`;
@@ -82,21 +84,21 @@ export default function Home() {
     <a className="skip" href="#main">Skip to content</a>
     <header className="site-header wrap">
       <a href="#hero" className="brand" aria-label="Bhoomik Sevta, home"><b aria-hidden="true">BS</b><span>Bhoomik Sevta</span></a>
-      <nav aria-label="Primary navigation"><a href="#projects">Work</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
-      <a className="top-resume" href={resume}>Résumé <Arrow down /></a>
+      <nav aria-label="Primary navigation"><a href="#projects">Work</a><a href="#recognition">Awards</a><a href="#contact">Contact</a></nav>
+      <a className="top-resume" href={resume} download>Résumé <Arrow down /></a>
     </header>
     <main id="main">
-      <section className="hero wrap" id="hero" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <p className="kicker"><i /> SOFTWARE ENGINEERING · JAIPUR, INDIA</p>
-          <h1 id="hero-title">Bhoomik<br />Sevta<span>.</span></h1>
-          <p className="hero-description">I build local AI tools and software that helps people review evidence and stay in charge of automated decisions.</p>
-          <div className="hero-actions"><a className="button" href="#projects">Explore my work <Arrow /></a><a className="text-link" href={resume}>Download résumé <Arrow down /></a></div>
+      <section className="hero wrap realm-hero" id="hero" aria-labelledby="hero-title">
+        <div className="realm-intro">
+          <div>
+            <p className="kicker"><i /> BOOTING PERSONAL WORLD <span aria-hidden="true">/</span> CHAPTER 01</p>
+            <h1 id="hero-title">Bixpurr’s <span>Overworld</span></h1>
+            <p className="hero-description"><strong>Bhoomik Sevta.</strong> I build local AI tools, review workflows, and controls for automated decisions.</p>
+          </div>
+          <div className="hero-actions"><a className="button" href="#projects">See selected work <Arrow /></a><a className="text-link" href={resume} download>Download résumé <Arrow down /></a></div>
         </div>
-        <figure className="portrait">
-          <div className="portrait-frame"><Image src={`${base}/images/bhoomik-portrait.webp`} alt="Bhoomik Sevta" fill priority sizes="(max-width: 700px) 90vw, 365px" /></div>
-          <figcaption><span>FIG. 01</span><span>BUILDER / CSE STUDENT</span></figcaption>
-        </figure>
+        <Overworld />
+        <p className="world-credit">Original island and builds · <a href="https://kenney.nl/assets/voxel-pack">Voxel Pack textures by Kenney (CC0)</a></p>
       </section>
 
       <section className="work-section wrap" id="projects" aria-labelledby="work-title">
@@ -115,17 +117,15 @@ export default function Home() {
       </section>
 
       <section className="recognition wrap" id="recognition" aria-labelledby="recognition-title">
-        <div className="section-head"><p className="kicker">02 / RECOGNITION</p><h2 id="recognition-title">Team awards</h2><p>Two hackathon builds and a university business pitch.</p></div>
-        <ul className="awards">
-          <li><strong>Cyber Security Hackathon 2026</strong><span>Team award · Rajasthan Police / R4C</span><span>Drishti · PS04</span></li>
-          <li><strong>CodeX 3.0</strong><span>First runner-up · ₹40,000 team prize</span><span>GuardSaaB · Hackingly at PIET, Panipat</span></li>
-          <li><strong>JECRC University</strong><span>Business pitch competition award</span></li>
-        </ul>
+        <div className="section-head"><p className="kicker">02 / ACHIEVEMENTS</p><h2 id="recognition-title">The trophy room</h2><p><strong>10+ hackathons participated in</strong> · <strong>3 awards</strong></p></div>
+        <ul className="awards">{realmAwards.map(a=><li key={a.title}><strong>{a.title}</strong><span>{a.mark}</span><span>{a.detail}</span></li>)}</ul>
+        <h3 className="bookshelf-title">Project shelf</h3>
+        <ul className="project-shelf">{hallShelf.map(item=><li key={item.title}><a href={item.href}>{item.title} <Arrow /></a><span>{item.detail}</span></li>)}</ul>
       </section>
 
       <section className="about-section wrap" id="about" aria-labelledby="about-title">
         <div><p className="kicker">ABOUT / EXPERIENCE</p><h2 id="about-title">From classwork<br />to working software.</h2></div>
-        <div><p>I’m studying Computer Science and Engineering at JECRC University, Jaipur, with a focus on AI and machine learning. At Vidhema Technologies, I worked on a Django attendance system with role-based dashboards and reporting.</p>
+        <div className="about-detail"><Image src={`${base}/images/bhoomik-portrait.webp`} alt="Bhoomik Sevta" width={64} height={64} /><p>I’m studying Computer Science and Engineering at JECRC University, Jaipur, with a focus on AI and machine learning. At Vidhema Technologies, I worked on a Django attendance system with role-based dashboards and reporting.</p>
           <div className="toolkit" id="skills" aria-label="Core tools">
             {['Python','Django','TypeScript','React','Kotlin','PostgreSQL','GitHub Actions'].map(skill => <span key={skill}>{skill}</span>)}
           </div>
@@ -136,6 +136,6 @@ export default function Home() {
         <div className="wrap contact-inner"><div><p className="kicker"><i /> OPEN TO TECHNICAL INTERNSHIPS</p><h2 id="contact-title">Let’s talk.</h2><p>Software engineering and applied AI roles in Jaipur, Delhi NCR, or remote.</p></div><a className="button" href={`mailto:${email}`}>Email me <Arrow /></a></div>
       </section>
     </main>
-    <footer className="wrap footer"><span>© 2026 Bhoomik Sevta</span><div><a href={github}>GitHub <Arrow /></a><a href={linkedIn}>LinkedIn <Arrow /></a><a href={resume}>Résumé <Arrow down /></a></div></footer>
+    <footer className="wrap footer"><span>© 2026 Bhoomik Sevta</span><div><a href={github}>GitHub <Arrow /></a><a href={linkedIn}>LinkedIn <Arrow /></a><a href={resume} download>Résumé <Arrow down /></a></div></footer>
   </>;
 }
