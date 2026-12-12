@@ -4,7 +4,7 @@ import {useEffect,useRef,useState} from 'react';
 import type {CSSProperties,PointerEvent, ReactNode} from 'react';
 import {Icon,Player,Brand} from './icons';
 import {publicResume,spots,worlds,type WorldId} from './data';
-import type {Engine} from './engine';
+import type {Engine,MenuMotionMode} from './engine';
 import './folio.css';
 
 type Screen='boot'|'title'|'worlds'|'social'|'terrain'|'play'|'pause'|'inventory'|'options'|'guide'|'exhibit'|'discoveries'|'info';
@@ -15,6 +15,7 @@ const splashLines=[
  'Spawned in Jaipur!', 'One more build!', 'Still in adventure mode!', 'Three worlds to explore!',
 ];
 const splashKey='bixpurr-last-title-splash';
+const motionKey='bixpurr-menu-motion';
 const socials=[
  {name:'GitHub',detail:'Source code and experiments',href:'https://github.com/bhoomik-codes'},
  {name:'LinkedIn',detail:'Work, hackathons and updates',href:'https://www.linkedin.com/in/bhoomik-sevta/'},
@@ -38,11 +39,26 @@ export default function Folio(){
  const [visits,setVisits]=useState<string[]>([]),[fov,setFov]=useState(99),[available,setAvailable]=useState(true),[query,setQuery]=useState('');
  const [toast,setToast]=useState(''),[swing,setSwing]=useState(false);
  const [splash,setSplash]=useState(splashLines[0]),lastSplash=useRef('');
+ const [menuMotion,setMenuMotion]=useState<MenuMotionMode>('system'),[systemReduced,setSystemReduced]=useState(false);
  const host=useRef<HTMLDivElement>(null),surface=useRef<HTMLDivElement>(null),engine=useRef<Engine|null>(null);
  const resume=useRef<HTMLAnchorElement>(null),timer=useRef(0),messageTimer=useRef(0),swingTimer=useRef(0);
  const motion=useRef({pointer:-1,x:0,y:0}),stick=useRef<number>(-1);
  const status=useRef({screen,fov}),locked=useRef(false);
  useEffect(()=>{status.current={screen,fov}},[screen,fov]);
+ useEffect(()=>{
+   const setting=window.matchMedia('(prefers-reduced-motion: reduce)');
+   const sync=()=>setSystemReduced(setting.matches);
+   const frame=requestAnimationFrame(()=>{
+     sync();
+     try {
+       const saved=localStorage.getItem(motionKey);
+       if(saved==='on'||saved==='off'||saved==='system')setMenuMotion(saved);
+     }catch{}
+   });
+   setting.addEventListener('change',sync);
+   return()=>{cancelAnimationFrame(frame);setting.removeEventListener('change',sync)};
+ },[]);
+ useEffect(()=>{engine.current?.setMenuMotion(menuMotion)},[menuMotion,screen]);
  useEffect(()=>{
    let alive=true;let ready=false;let minimum=false;
    const finish=()=>{if(alive&&ready&&minimum)setScreen('title')};
@@ -97,6 +113,13 @@ export default function Folio(){
  function title(){
    window.clearTimeout(timer.current);engine.current?.world('menu');setOpened(-1);setAim(-1);setScreen('title');
  }
+ function updateMenuMotion(mode:MenuMotionMode){
+   setMenuMotion(mode);
+   engine.current?.setMenuMotion(mode);
+   try{localStorage.setItem(motionKey,mode)}catch{}
+ }
+ const menuStill=menuMotion==='off'||(menuMotion==='system'&&systemReduced);
+ const menuMotionLabel=menuMotion==='system'?'Auto':menuMotion==='on'?'On':'Off';
  function options(from:Screen){setReturnTo(from);setScreen('options')}
  function guide(from:Screen){setReturnTo(from);setScreen('guide')}
  function discovery(from:Screen){setReturnTo(from);setScreen('discoveries')}
@@ -171,12 +194,13 @@ export default function Folio(){
  const chosen=worlds.find(w=>w.id===pick)!;const current=worlds.find(w=>w.id===world)!;
  const panel=['pause','inventory','exhibit'].includes(screen);
  const shown=opened>=0?spots[world][opened]:null;
- return <main className="folio-game" data-screen={screen} data-scene={world}>
+ return <main className="folio-game" data-screen={screen} data-scene={world} data-menu-motion={menuMotion}>
    <a ref={resume} href={publicResume} download hidden>Download résumé</a>
    <div ref={host} className="fg-canvas" aria-hidden="true"/>
    {screen==='boot'&&<div className="fg-boot"><div className="fg-bootmark"><Icon name="cabin"/><strong>BIXPURR</strong><span>FOLIO STUDIO</span></div><div className="fg-progress"><i/></div><span>Starting game…</span></div>}
    {screen==='title'&&<div className="fg-title">
      <button className="fg-info" type="button" onClick={()=>{setReturnTo('title');setScreen('info')}}>ⓘ Info</button>
+     {menuStill&&<button className="fg-info fg-enable-motion" type="button" onClick={()=>updateMenuMotion('on')}>Enable Menu Animations</button>}
      <div className="fg-logo"><h1>BIXPURR</h1><strong>FOLIO EDITION</strong><span>{splash}</span></div>
      <div className="fg-titlebuttons">
        <Stone onClick={()=>setScreen('worlds')}>Explore Folio</Stone>
@@ -235,7 +259,7 @@ export default function Folio(){
      </div>
    </section>}
    {screen==='exhibit'&&shown&&<section className="fg-pause fg-exhibit"><Icon name={shown.icon}/><h2>{shown.title}</h2><p>{shown.detail}</p>{shown.href&&<a className="fg-button" href={shown.href} target="_blank" rel="noopener noreferrer">Open project ↗</a>}<Stone onClick={()=>setScreen('play')}>Back to Game</Stone></section>}
-   {screen==='options'&&<section className="fg-menu"><div className="fg-pause"><h2>Options</h2><label className="fg-range">FOV: {fov}<input type="range" min="70" max="110" value={fov} onChange={e=>{const n=Number(e.target.value);setFov(n);engine.current?.fov(n)}}/></label><Stone onClick={()=>{setFov(99);engine.current?.fov(99)}}>Reset FOV to 99</Stone><Stone onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void document.querySelector('main.folio-game')?.requestFullscreen?.().catch(()=>say('Fullscreen not supported'))}}>Toggle Browser Fullscreen</Stone><Stone onClick={()=>setScreen(returnTo)}>Done</Stone>{toast&&<p role="status">{toast}</p>}</div></section>}
+   {screen==='options'&&<section className="fg-menu"><div className="fg-pause"><h2>Options</h2><Stone onClick={()=>updateMenuMotion(menuMotion==='system'?'on':menuMotion==='on'?'off':'system')}>Menu Animations: {menuMotionLabel}</Stone><label className="fg-range">FOV: {fov}<input type="range" min="70" max="110" value={fov} onChange={e=>{const n=Number(e.target.value);setFov(n);engine.current?.fov(n)}}/></label><Stone onClick={()=>{setFov(99);engine.current?.fov(99)}}>Reset FOV to 99</Stone><Stone onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void document.querySelector('main.folio-game')?.requestFullscreen?.().catch(()=>say('Fullscreen not supported'))}}>Toggle Browser Fullscreen</Stone><Stone onClick={()=>setScreen(returnTo)}>Done</Stone>{toast&&<p role="status">{toast}</p>}</div></section>}
    {screen==='info'&&<section className="fg-menu"><div className="fg-pause fg-exhibit fg-credits"><h2>Information</h2>
      <p>Folio Edition is a first-person game by Bhoomik Sevta. The cabin, stronghold and lab were built for this game. It isn’t an official Minecraft release.</p>
      <h3>Soundtrack</h3>

@@ -5,6 +5,7 @@ const base='/portfolio-website';
 const rand=(x:number,z:number)=>{const a=Math.sin(x*127.1+z*311.7)*43758.5453;return a-Math.floor(a)};
 export type Engine = ReturnType<typeof boot>;
 type View = WorldId|'menu';
+export type MenuMotionMode = 'system'|'on'|'off';
 export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void) {
   const r=new T.WebGLRenderer({antialias:false,powerPreference:'low-power'});
   r.setPixelRatio(Math.min(devicePixelRatio,1.35));r.outputColorSpace=T.SRGBColorSpace;
@@ -42,6 +43,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   let bounds:{x:number;z:number;w:number;d:number}[]=[], targets:T.Object3D[]=[];
   const transient:T.Material[]=[];const labels:T.Texture[]=[];
   const keys=new Set<string>(), ray=new T.Raycaster(), facing=new T.Vector2(), temp=new T.Object3D();
+  let menuMotion:MenuMotionMode='system';
   const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
   function compose(next:View){
     transient.splice(0).forEach(m=>m.dispose());labels.splice(0).forEach(t=>t.dispose());
@@ -168,9 +170,9 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     raf=requestAnimationFrame(draw);if(document.hidden||time-last<23)return;const dt=Math.min(.05,last?(time-last)/1000:.02);last=time;
     if(view==='menu'){
       camera.fov=73;camera.updateProjectionMatrix();
-      const reducingMotion=motionPreference.matches;
+      const reducingMotion=menuMotion==='off'||(menuMotion==='system'&&motionPreference.matches);
       if(!reducingMotion)menuElapsed+=dt;
-      const heading=.138+(reducingMotion?0:menuElapsed*(2*Math.PI/78));
+      const heading=.138+menuElapsed*(2*Math.PI/78);
       camera.position.set(1.8,3.6,5);
       camera.lookAt(1.8-Math.sin(heading)*18,2,5-Math.cos(heading)*18);
     }else{
@@ -202,6 +204,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   raf=requestAnimationFrame(draw);
   return {
     world(next:View,fov=99){camera.fov=fov;camera.updateProjectionMatrix();compose(next);aimed(-1);},
+    setMenuMotion(mode:MenuMotionMode){menuMotion=mode;},
     fov(n:number){camera.fov=n;camera.updateProjectionMatrix()},
     active(on:boolean){active=on;keys.clear();axis=[0,0];},
     key(k:string,down:boolean){if(down)keys.add(k);else keys.delete(k)},

@@ -136,3 +136,9 @@
 .fg-credits h3{margin:5px 0 0;font-size:1em;font-weight:500}
 .fg-credits ul{padding-inline-start:1.06em;display:grid;gap:7px}
 .fg-credits a:not(.fg-button){color:#f8df76;text-underline-offset:2px}
+
+/* Menu labels are UI, not draggable or selectable document text. */
+.folio-game,.folio-game *{-webkit-user-select:none;user-select:none}
+.fg-info.fg-enable-motion{left:15px;right:auto;font-size:clamp(12px,2.5vw,18px);max-width:calc(100% - 86px)}
+.folio-game[data-menu-motion="off"] .fg-logo>span{animation:none}
+@media(prefers-reduced-motion:reduce){.folio-game[data-menu-motion="on"] .fg-logo>span{animation:fg-splash 1.15s ease-in-out infinite!important}}
