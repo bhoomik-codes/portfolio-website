@@ -218,6 +218,8 @@ export default function Folio(){
    {screen==='options'&&<section className="fg-menu"><div className="fg-pause"><h2>Options</h2><label className="fg-range">FOV: {fov}<input type="range" min="70" max="110" value={fov} onChange={e=>{const n=Number(e.target.value);setFov(n);engine.current?.fov(n)}}/></label><Stone onClick={()=>{setFov(99);engine.current?.fov(99)}}>Reset FOV to 99</Stone><Stone onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void document.querySelector('main.folio-game')?.requestFullscreen?.().catch(()=>say('Fullscreen not supported'))}}>Toggle Browser Fullscreen</Stone><Stone onClick={()=>setScreen(returnTo)}>Done</Stone>{toast&&<p role="status">{toast}</p>}</div></section>}
    {screen==='info'&&<section className="fg-menu"><div className="fg-pause fg-exhibit fg-credits"><h2>Information</h2>
      <p>Folio Edition is a first-person game by Bhoomik Sevta. The cabin, stronghold and lab were built for this game. It isn’t an official Minecraft release.</p>
+     <h3>Soundtrack</h3>
+     <p><a href="https://c418.bandcamp.com/album/minecraft-volume-alpha" target="_blank" rel="noopener noreferrer">Listen to C418’s Minecraft: Volume Alpha ↗</a> · Official album on Bandcamp.</p>
      <h3>Inspiration &amp; resources</h3>
      <ul>
        <li><a href="https://www.youtube.com/watch?v=lf9ZBsi24m4" target="_blank" rel="noopener noreferrer">Andrew Woan’s tutorial</a> · Block-build composition and the Blender-to-browser workflow.</li>
