@@ -1,0 +1,16 @@
+BIXPURR: FOLIO EDITION
+Independent, unofficial browser game by Bhoomik Sevta. Not an official Minecraft product; not approved by or associated with Mojang or Microsoft.
+
+UI artwork, skin interpretation, icons, world generation, and assets are original to Folio Edition unless noted below. The inventory avatar is an illustration based on the supplied visual reference, not the exact skin file.
+Folio game tiles (16 × 16): XSSheep, Pixel Perfection, as distributed by Mineclonia contributors, CC BY-SA 4.0. Runtime coloring is applied by Folio Edition; the vendored files are unmodified.
+https://www.planetminecraft.com/texture_pack/131pixel-perfection/
+https://creativecommons.org/licenses/by-sa/4.0/
+https://github.com/mark-wiemer/mineclonia/blob/main/LEGAL.md
+Kenney Voxel Pack (CC0): grass, dirt, stone and wood textures used in the environment and menus. See ../overworld-textures/LICENSE-KENNEY.txt.
+https://kenney.nl/assets/voxel-pack
+Pixelify Sans by Stefie Justprince (SIL Open Font License 1.1). The license is included as OFL.txt.
+https://github.com/google/fonts/tree/main/ofl/pixelifysans
+Cabin reference: Aspen A-Frame, Minecraft Blueprints (CC0). The game uses original in-engine geometry, not a direct schematic import.
+https://minecraftblueprints.org/build/aspen-aframe
+
+Pinned asset source: https://github.com/mark-wiemer/mineclonia/tree/209ec2dc96adbf7f5ba083816d90596492ec53b5/mods/ITEMS/mcl_core/textures
