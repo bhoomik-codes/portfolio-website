@@ -1,14 +1,15 @@
 import {atlasWidth,atlasHeight,textureLocations} from './blockAtlas';
-export const blockPackUrl='/portfolio-website/folio/blocks-ppf.20261212b.png';
+export const blockPackUrl='/portfolio-website/folio/blocks-ppf.20261212c.png';
 export {atlasWidth,atlasHeight,textureLocations};
 export const terrainTiles:Record<string,string>={
- grass:'grass_block_top',dirt:'dirt',stone2:'stone',stone:'stone_bricks',sand:'sand',
- wood:'oak_log',leaf:'oak_leaves',planks:'oak_planks',glass:'glass',gold:'gold_block',
+ grass:'folio_grass_top',dirt:'dirt',stone2:'stone',stone:'stone_bricks',sand:'sand',
+ wood:'oak_log',leaf:'folio_oak_leaves',planks:'oak_planks',glass:'glass',gold:'gold_block',
  red:'red_wool',snow:'snow',cutFresh:'cut_copper',cutOxidized:'oxidized_cut_copper',wool:'blue_wool',wildWater:'water_still',
 };
 const special:Record<string,string>={grass_block:'grass_block_top',lantern:'lantern',waxed_lightning_rod:'lightning_rod',shelf_mushroom:'shelf_mushroom_stage0',short_grass:'short_grass',tall_grass:'tall_grass_bottom'};
 export function textureId(block:string):string|undefined{
  const plain=block.replace(/^minecraft:/,'').replace(/^waxed_/,'');
+ if(textureLocations['folio_'+plain]&&plain.endsWith('_leaves'))return 'folio_'+plain;
  if(special[plain]&&textureLocations[special[plain]])return special[plain];
  if(textureLocations[plain])return plain;
  const shaped=plain.replace(/_(stairs|slab|wall|fence_gate|fence|pane)$/,'');

@@ -56,3 +56,11 @@ noise design. Folio's code is local and does not depend on either library.
 Left-click to break; right-click or F to place. E opens the searchable Creative
 block catalogue: pick a numbered hotbar slot, then pick its block. Desktop
 mouse wheel also changes slots. Touch uses the Break and Place buttons.
+
+### Wildermere biomes and controls
+Seeded meadow, woodland, taiga, dunes, and highlands have distinct surfaces,
+trees, flowers/grass, beaches and exposed rock. The top layer and tree species
+share the block atlas with imported builds. Animals are passive, nearby and
+bounded; no animal state is saved. A four-minute cycle changes light and sky
+in Wildermere only. Shift crouches, double-tap and hold W to sprint, and hold
+C to zoom. Crafting, animal interactions, and multiplayer are not implemented.

@@ -47,6 +47,7 @@ export default function Folio(){
  const [selected,setSelected]=useState(0),[aim,setAim]=useState(-1),[opened,setOpened]=useState(-1);
  const [visits,setVisits]=useState<string[]>([]),[fov,setFov]=useState(99),[available,setAvailable]=useState(true),[query,setQuery]=useState('');
  const [swimming,setSwimming]=useState(false);
+ const [wildLabel,setWildLabel]=useState('');
  const [view,setView]=useState<PlayerView>(0),[skinModel,setSkinModel]=useState<SkinModel>('classic');
  const [skinState,setSkinState]=useState(''),[skinBusy,setSkinBusy]=useState(false),[skinApplied,setSkinApplied]=useState(false);
  const [dressingBack,setDressingBack]=useState<Screen>('title'),[portraitOk,setPortraitOk]=useState(true);
@@ -94,7 +95,7 @@ export default function Folio(){
      try{
        await Promise.race([Promise.all([document.fonts.load('600 34px FolioPixel'),document.fonts.load('34px FolioUI')]),new Promise(resolve=>window.setTimeout(resolve,1600))]);
        const {boot}=await import('./engine');if(!alive||!host.current)return;
-       const api=boot(host.current,setAim,()=>{setAvailable(false);setScreen('title');if(document.pointerLockElement===surface.current)document.exitPointerLock?.();},setSwimming);
+       const api=boot(host.current,setAim,()=>{setAvailable(false);setScreen('title');if(document.pointerLockElement===surface.current)document.exitPointerLock?.();},setSwimming,setWildLabel);
        engine.current=api;
        void api.restore().then(model=>{if(alive&&model){setSkinModel(model);setSkinApplied(true);setSkinState('Saved skin loaded.')}});
      }catch(error){console.error("Folio renderer failed:",error);if(alive)setAvailable(false)}
@@ -263,7 +264,7 @@ export default function Folio(){
      if(k==='f'){e.preventDefault();if(!e.repeat)activateItem();return}
      if(k==='r'){e.preventDefault();if(!e.repeat)inspect(engine.current?.target()??-1);return}
      if(/^[1-9]$/.test(k)){e.preventDefault();(creative?setBuildSlot:setSelected)(Number(k)-1);return}
-     if('wasd'.includes(k)||k.startsWith('arrow')||k===' '||k==='shift'||k==='control'||k==='c'){e.preventDefault();engine.current?.key(k,true);}
+     if('wasd'.includes(k)||k.startsWith('arrow')||k===' '||k==='shift'||k==='c'){e.preventDefault();engine.current?.key(k,true);}
    }
    const up=(e:KeyboardEvent)=>engine.current?.key(e.key.toLowerCase(),false);
    window.addEventListener('keydown',key);window.addEventListener('keyup',up);
@@ -340,7 +341,7 @@ export default function Folio(){
        onContextMenu={e=>{e.preventDefault();activateItem()}}
        onWheel={e=>{if(creative&&e.deltaY)setBuildSlot(n=>(n+(e.deltaY>0?1:8))%9)}}
        onClick={()=>{if(matchMedia('(pointer:coarse)').matches||lastDrag.current)return;punch();if(aim<0)lookLock()}}/>
-     <div className="fg-top"><span>{currentName}{swimming?' · Swimming':''}</span><div><button onClick={perspective} aria-label={'Change camera: '+viewNames[view]}>◉</button><button onClick={()=>setScreen('inventory')} aria-label="Open inventory">E</button><button onClick={()=>setScreen('pause')} aria-label="Pause game"><span className="fg-pauseicon" aria-hidden="true"/></button></div></div>
+     <div className="fg-top"><span>{currentName}{creative&&wildLabel?' · '+wildLabel:''}{swimming?' · Swimming':''}</span><div><button onClick={perspective} aria-label={'Change camera: '+viewNames[view]}>◉</button><button onClick={()=>setScreen('inventory')} aria-label="Open inventory">E</button><button onClick={()=>setScreen('pause')} aria-label="Pause game"><span className="fg-pauseicon" aria-hidden="true"/></button></div></div>
      {view!==2&&<span className={'fg-cross'+(aim>=0?' fg-focus':'')+(swing?' fg-hit':'')} aria-hidden="true"/>}
      {aim>=0&&displays[aim]&&<div className="fg-target"><strong>{displays[aim].title}</strong><span>Click to {displays[aim].href?'open repo':'inspect'} · R to read</span></div>}
      <div className="fg-touch">
@@ -416,7 +417,7 @@ export default function Folio(){
        <li><a href="/portfolio-website/folio/CREDITS.txt" target="_blank" rel="noopener noreferrer">Full asset credits</a> · Licenses and pinned sources.</li>
      </ul><Stone onClick={()=>setScreen(returnTo)}>Back</Stone>
    </div></section>}
-   {screen==='guide'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>How to Play</h2><p>WASD moves. Click to capture the mouse, or drag the view to look around. Space jumps or swims, Shift sprints, and C crouches. Press F5 or V to switch camera views.</p><p>1–9 selects an item. Right-click or F uses it. Point at a display and click to open it, or press R to read it. E opens inventory and Esc pauses.</p><p>Wildermere Creative: click to break, right-click or F to place. E opens the block inventory. Your builds survive chunk unloading, not page reloads.</p><p>On a phone: drag the left joystick to move, swipe the scene to look, and tap Jump / Swim, Use or Punch. Tap the camera icon to switch view.</p><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
+   {screen==='guide'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>How to Play</h2><p>WASD moves. Click to capture the mouse, or drag the view to look around. Space jumps or swims. Hold Shift to crouch, double-tap and hold W to sprint, and hold C to zoom. Press F5 or V to switch camera views.</p><p>1–9 selects an item. Right-click or F uses it. Point at a display and click to open it, or press R to read it. E opens inventory and Esc pauses.</p><p>Wildermere Creative: click to break, right-click or F to place. E opens the block inventory. Your builds survive chunk unloading, not page reloads.</p><p>On a phone: drag the left joystick to move, swipe the scene to look, and tap Jump / Swim, Use or Punch. Tap the camera icon to switch view.</p><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
    {screen==='discoveries'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>Discoveries</h2><p>{visits.length} of {Object.values(spots).flat().length} displays found</p><ul>{worlds.flatMap(w=>spots[w.id].map((s,i)=>visits.includes(w.id+':'+i)?<li key={w.id+':'+i}>{s.title}</li>:null))}</ul><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
  </main>;
 }

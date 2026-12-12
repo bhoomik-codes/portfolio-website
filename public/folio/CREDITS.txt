@@ -31,3 +31,6 @@ Used block PNGs only; assembled as a tile atlas and cropped the first frame
 of animated textures and resampled shelf-mushroom textures to 16 pixels. The atlas is distributed under CC BY-SA 4.0.
 
 Home detail: grass-side tint composite and lantern UV crops derived from the same Pixel Perfection Fidelity block textures, CC BY-SA 4.0.
+
+Wildermere and Home foliage use opaque variants derived from the same Pixel Perfection Fidelity block textures, recolored where the pack relies on biome tinting. CC BY-SA 4.0.
+Wildermere animals: temperate chicken, pig and cow plus sheep and sheep wool from Pixel Perfection Fidelity R2.0-88.97, packaged into a compact atlas without altering pixels. CC BY-SA 4.0, same attribution and source above.

@@ -1,8 +1,11 @@
 import * as T from 'three';
 import { spots, type WorldId } from './data';
 import {createDefaultPlayerSkin, createFirstPersonArm, createPlayerRig, disposePlayerModel, loadPlayerSkin, playerSkinDataUrl, readPlayerSkin, type PlayerSkin, type SkinModel} from './playerSkin';
-import {createChunkWorld,isSolidBlock,WORLD_MIN_Y,WORLD_MAX_Y,type ChunkWorld,type BlockId} from './chunkWorld';
+import {createChunkWorld,isPlantBlock,isSolidBlock,WORLD_MIN_Y,WORLD_MAX_Y,type ChunkWorld,type BlockId} from './chunkWorld';
 import {streamWilds} from './chunkStream';
+import {crouchingHeight,moveWild,overlapsWild,recoverWild,standingHeight,sweepHeight} from './wildPhysics';
+import {createWildDaylight} from './wildDaylight';
+import {createWildMobs} from './wildMobs';
 import {blockInfo,coreExtras,type BuildingBlock} from './creativePalette';
 import type {VenueBuild} from './venue';
 import {cabinScene} from './homeBuild';
@@ -16,7 +19,7 @@ export type PlayerView=0|1|2;
 export type MenuMotionMode = 'system'|'on'|'off';
 export type SceneBuild=VenueBuild;
 const skinKey='bixpurr-player-skin-v1';
-export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void, onSwim:(wet:boolean)=>void) {
+export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void, onSwim:(wet:boolean)=>void, onWildLabel:(label:string)=>void) {
   const r=new T.WebGLRenderer({antialias:false,powerPreference:'low-power'});
   r.setPixelRatio(Math.min(devicePixelRatio,1.35));r.outputColorSpace=T.SRGBColorSpace;
   host.appendChild(r.domElement);
@@ -76,7 +79,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     if(!box)return mats[key]??mats.stone2;
     const map=pack.clone();map.offset.set((box[0]+.05)/atlasWidth,(atlasHeight-box[1]-15.95)/atlasHeight);map.repeat.set(15.9/atlasWidth,15.9/atlasHeight);map.needsUpdate=true;texs.push(map);
     const plant=key.startsWith('plant:'),flame=id==='folio_lantern_panel';
-    const glass=id.includes('glass'),leaf=id.includes('leaves'),water=key==='wildWater';
+    const glass=id.includes('glass'),leaf=id.includes('leaves')&&!id.startsWith('folio_'),water=key==='wildWater';
     const tint=id==='grass_block_top'?'#9bbf6f':plant&&id.includes('grass')?'#8cae60':water?'#80b9df':'#fff';
     return mats[key]=new T.MeshLambertMaterial({map,transparent:glass||water,opacity:glass?.57:water?.73:1,depthWrite:!glass&&!water,alphaTest:leaf||plant?.42:0,side:plant?T.DoubleSide:T.FrontSide,color:tint,
       emissive:flame?'#ffcb82':'#000',emissiveMap:flame?map:null,emissiveIntensity:flame?.68:0});
@@ -98,7 +101,11 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   mats['surface:grass']=new T.MeshLambertMaterial({map:pack});
   let scene=new T.Scene(), view:View='menu', active=false, selected=-1,last=0,raf=0,menuElapsed=0;
   let yaw=0,pitch=.035,x=0,z=1.8,feet=0,velocity=0,stride=0,attack=-1000,axis=[0,0],eyeY=1.67;
-  let swimming=false;
+  let swimming=false,baseFov=99,wTap=-Infinity,sprinting=false;
+  let wildMobs:ReturnType<typeof createWildMobs>|null=null;
+  let wildSky:ReturnType<typeof createWildDaylight>|null=null,dayClock=0,wildLabel='';
+  let sun:T.DirectionalLight,ambient:T.HemisphereLight;
+  const dayAnchor=new T.Vector3();
   let mode:PlayerView=0, seed='Wildermere', build:SceneBuild|null=null;
   const wildSaves=new Map<string,ChunkWorld>();
   const wildMaterials:Record<string,T.Material>={};
@@ -107,9 +114,9 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   const selectOutline=new T.LineSegments(outlineEdges,new T.LineBasicMaterial({color:'#181820',transparent:true,opacity:.84}));
   selectOutline.visible=false;
   const sightDirection=new T.Vector3();
-  const tintFog=new T.Color(),flatFog=new T.Color('#81b2ef'),darkFog=new T.Color('#253044');
+  const tintFog=new T.Color(),darkFog=new T.Color('#253044');
   let fogLevel=0;
-  const diagnostics=(view:View)=>{r.domElement.dataset.realm=view;if(!stream){delete r.domElement.dataset.chunks;delete r.domElement.dataset.editedChunks}};
+  const diagnostics=(view:View)=>{r.domElement.dataset.realm=view;if(!stream){delete r.domElement.dataset.chunks;delete r.domElement.dataset.editedChunks;delete r.domElement.dataset.phase;delete r.domElement.dataset.mobs;delete r.domElement.dataset.biome}};
 
   const sight=new T.PerspectiveCamera();
   const offset=new T.Vector3(),focus=new T.Vector3(),q=new T.Euler(0,0,0,'YXZ');
@@ -121,7 +128,9 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   let menuMotion:MenuMotionMode='system';
   const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
   function compose(next:View){
+    wildMobs?.dispose();wildMobs=null;wildSky?.dispose();wildSky=null;
     stream?.dispose();stream=null;wild=null;cabin=null;selectOutline.visible=false;fogLevel=0;diagnostics(next);
+    wTap=-Infinity;sprinting=false;dayClock=0;if(wildLabel){wildLabel='';onWildLabel('');}
     if(swimming){swimming=false;onSwim(false)}
     scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
     transient.splice(0).forEach(m=>m.dispose());labels.splice(0).forEach(t=>t.dispose());
@@ -129,8 +138,9 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     const cave=next==='lab'&&!build, hall=next==='trophy'&&!build;
     const sky=cave?'#192234':hall?'#819cb5':'#81b2ef';
     scene.background=new T.Color(sky);scene.fog=new T.Fog(sky,cave?12:next==='wilds'?24:28,cave?45:next==='wilds'?36:69);
-    const sunlight=new T.DirectionalLight(cave?'#a5b5e2':'#fff0cc',1.62);sunlight.position.set(-10,24,14);
-    scene.add(sunlight,new T.HemisphereLight(cave?'#c0bde6':'#f5f4eb',cave?'#585072':'#94856f',cave?1.18:1.7));
+    sun=new T.DirectionalLight(cave?'#a5b5e2':'#fff0cc',1.62);sun.position.set(-10,24,14);
+    ambient=new T.HemisphereLight(cave?'#c0bde6':'#f5f4eb',cave?'#585072':'#94856f',cave?1.18:1.7);
+    scene.add(sun,ambient);
     const groups:Record<string,T.Matrix4[]>={};
     const b=(material:string,bx:number,by:number,bz:number,w=1,h=1,d=1,solid=false)=>{
       temp.position.set(bx,by,bz);temp.scale.set(w,h,d);temp.updateMatrix();
@@ -160,6 +170,8 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       wild=save;
       if(!Object.keys(wildMaterials).length){
         for(const [k,v] of Object.entries(terrainTiles))wildMaterials[k]=materialFor('pack:'+v);
+        wildMaterials['world:atlas']=mats['world:atlas']=new T.MeshLambertMaterial({map:pack,vertexColors:true});
+        wildMaterials['world:plants']=mats['world:plants']=new T.MeshLambertMaterial({map:pack,vertexColors:true,alphaTest:.42,side:T.DoubleSide});
         const water=packMat('wildWater',terrainTiles.wildWater);
         wildMaterials.wildWater=water;
         for(const b of coreExtras)wildMaterials[b.material]=materialFor(b.material);
@@ -167,6 +179,8 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       stream=streamWilds(wild,wildMaterials,motionPreference.matches&&innerWidth<650||matchMedia('(pointer:coarse)').matches?2:3);
       x=wild.spawn.x;z=wild.spawn.z;feet=wild.spawn.y;eyeY=feet+1.67;
       stream.focus(x,z);stream.renderNext();scene.add(stream.group,selectOutline);
+      wildSky=createWildDaylight();scene.add(wildSky.group);
+      wildMobs=createWildMobs(wild,base+'/folio/mobs-ppf.20261212.png',matchMedia('(pointer:coarse)').matches);scene.add(wildMobs.group);
     }else for(let iz=-38;iz<=(next==='menu'?30:16);iz++)for(let ix=-27;ix<=27;ix++){
       const grass=rand(ix,iz);const path=Math.abs(ix)<2&&iz>-30;
       const height= cave?.0 : Math.max(0,Math.floor((Math.abs(ix)-9)*(.2+Math.sin(iz*.16)*.09)));
@@ -177,7 +191,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       if(!path&&!rim&&Math.abs(ix)>6&&grass>.979&&(iz<8||next==='menu')&&!hall)tree(ix,iz,height,3+Math.floor(rand(iz,ix)*4),cave?'purple':['orange','yellow','red','leaf'][Math.floor(rand(iz,ix)*4)]);
       if(!hall&&!cave&&!path&&!rim&&grass>.933)b(grass>.97?'orange':'leaf',ix,height+.11,iz,.23,.22,.28);
     }
-    if(!cave){
+    if(!cave&&next!=='wilds'){
       b('gold',-29,21,-66,5.8,5.8,.8);
       for(let i=0;i<18;i++){const px=rand(i,23)*129-65,pz=-rand(i+8,10)*82; b('cloud',px,16+rand(i,18)*6,pz,5+rand(i,82)*9,.32,2+rand(i,7)*4)}
     }
@@ -307,11 +321,10 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       const higher=cabin.floor(bx,bz,feet+.58);
       return inside&&(!cabin.collision(bx,feet,bz)||higher>feet+.02&&!cabin.collision(bx,higher,bz));
     }
-    if(wild)return !clips(bx,bz,feet);
     return Math.abs(bx)<8.8&&bz>-29.1&&bz<12&&!bounds.some(v=>Math.abs(bx-v.x)<v.w*.5+.22&&Math.abs(bz-v.z)<v.d*.5+.22);
   };
   const draw=(time:number)=>{
-    raf=requestAnimationFrame(draw);if(document.hidden||time-last<23)return;const dt=Math.min(.05,last?(time-last)/1000:.02);last=time;
+    raf=requestAnimationFrame(draw);if(document.hidden||time-last<23)return;const elapsed=last?(time-last)/1000:.02,dt=Math.min(.05,elapsed);last=time;
     const reduce=motionPreference.matches;
     if(view==='menu'){
       camera.fov=73;camera.updateProjectionMatrix();
@@ -322,46 +335,82 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       camera.lookAt(1.8-Math.sin(heading)*18,2,5-Math.cos(heading)*18);
     }else{
       let moving=0;
-      const crouch=keys.has('control')||keys.has('c');
+      let crouch=keys.has('shift');
+      if(wild&&!crouch)crouch=overlapsWild(wild,{x,y:feet,z})&&!overlapsWild(wild,{x,y:feet,z},crouchingHeight);
+      const height=crouch?crouchingHeight:standingHeight;
+      const targetFov=keys.has('c')?Math.max(13,baseFov/4):baseFov;
+      const nextFov=reduce||Math.abs(camera.fov-targetFov)<.03?targetFov:T.MathUtils.damp(camera.fov,targetFov,18,dt);
+      if(nextFov!==camera.fov){camera.fov=nextFov;camera.updateProjectionMatrix();}
+      r.domElement.dataset.fov=camera.fov.toFixed(1);
       if(active){
         let side=axis[0]+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
         let forward=-axis[1]+Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
         const norm=Math.max(1,Math.hypot(side,forward));side/=norm;forward/=norm;
         const level=waterLevel(x,feet,z);
         const wet=level!==null&&feet<level-.29;
-        const running=keys.has('shift')&&!crouch;
+        const running=sprinting&&forward>0&&!crouch&&(!wet);
+        r.domElement.dataset.gait=crouch?'crouch':running?'sprint':'walk';
         const speed=(wet?2.35:crouch?1.9:running?6.7:4.35)*dt;
         let dx=(side*Math.cos(yaw)-forward*Math.sin(yaw))*speed,dz=(-side*Math.sin(yaw)-forward*Math.cos(yaw))*speed;
-        if(!canWalk(x+dx,z))dx=0;
-        if(dx){x+=dx;feet=Math.max(feet,groundedAt(x,z,feet+(cabin?.58:wild?.022:1.001)))}
-        if(!canWalk(x,z+dz))dz=0;
-        if(dz){z+=dz;feet=Math.max(feet,groundedAt(x,z,feet+(cabin?.58:wild?.022:1.001)))}
+        if(wild){
+          const safe=recoverWild(wild,{x,y:feet,z},height);
+          if(safe.y!==feet||safe.x!==x||safe.z!==z)velocity=0;
+          x=safe.x;z=safe.z;feet=safe.y;
+          const next=moveWild(wild,safe,dx,dz,height);dx=next.x-x;dz=next.z-z;x=next.x;z=next.z;
+        }else{
+          if(!canWalk(x+dx,z))dx=0;
+          if(dx){x+=dx;feet=Math.max(feet,groundedAt(x,z,feet+(cabin?.58:1.001)))}
+          if(!canWalk(x,z+dz))dz=0;
+          if(dz){z+=dz;feet=Math.max(feet,groundedAt(x,z,feet+(cabin?.58:1.001)))}
+        }
         moving=Math.min(1,Math.hypot(dx,dz)/Math.max(speed,.0001));
         if(moving)stride+=dt*(wet?7:crouch?9:running?15:12);
-        const g=groundedAt(x,z,feet+.025),liquid=waterLevel(x,feet,z);
+        const liquid=waterLevel(x,feet,z);
         const inWater=liquid!==null&&feet<liquid-.28;
         if(inWater!==swimming){swimming=inWater;onSwim(inWater)}
-        if(inWater){
-          const desired=Math.max(g,liquid-(keys.has(' ')? .52:1.29));
-          feet=T.MathUtils.damp(feet,desired,6,dt);velocity=0;
+        if(wild){
+          const p={x,y:feet,z};
+          if(inWater){
+            const desired=liquid-(keys.has(' ')? .52:1.29);
+            feet=sweepHeight(wild,p,T.MathUtils.damp(feet,desired,6,dt)-feet,height).y;velocity=0;
+          }else{
+            const grounded=sweepHeight(wild,p,-.032,height);
+            if(grounded.hit&&velocity<=0){p.y=grounded.y;velocity=keys.has(' ')?6.15:0;}
+            else velocity-=14*dt;
+            const next=sweepHeight(wild,p,velocity*dt,height);
+            feet=next.y;if(next.hit)velocity=0;
+          }
         }else{
-          if(feet<=g+.018&&velocity<=0){feet=g;velocity=keys.has(' ')?(wild?6.15:5.1):0;}
+          const g=groundedAt(x,z,feet+.025);
+          if(feet<=g+.018&&velocity<=0){feet=g;velocity=keys.has(' ')?5.1:0;}
           const nextY=Math.max(g,feet+velocity*dt);
           if(nextY>feet&&blocksBody(x,z,nextY)){velocity=0;}else feet=nextY;
           if(feet>g+.01)velocity-=14*dt;
         }
-        eyeY=T.MathUtils.damp(eyeY,feet+(crouch?1.39:1.67),wild?19:32,dt);
+        const desiredEye=feet+(crouch?1.30:1.64);
+        eyeY=T.MathUtils.damp(eyeY,desiredEye,wild?24:32,dt);
+        if(wild&&(eyeY>feet+height-.045||eyeY<feet+.45))eyeY=desiredEye;
       }
       if(wild&&stream){
         stream.focus(x,z);stream.renderNext();
         r.domElement.dataset.chunks=String(stream.visible());r.domElement.dataset.editedChunks=String(wild.editedChunks());
         const below=wild.surfaceAt(Math.round(x),Math.round(z))-eyeY;
         fogLevel=T.MathUtils.damp(fogLevel,T.MathUtils.clamp((below-2)/7,0,1),6,dt);
-        tintFog.copy(flatFog).lerp(darkFog,fogLevel*.9);
+        if(active)dayClock+=Math.min(.25,elapsed);
+        const sky=wildSky?.update(dayClock,dayAnchor.set(x,eyeY,z),sun,ambient);
+        if(sky)r.domElement.dataset.phase=sky.phase;
+        tintFog.copy(sky?.sky??darkFog).lerp(darkFog,fogLevel*.9);
+        if(active)wildMobs?.update(dt,x,z,feet);
+        if(wildMobs)r.domElement.dataset.mobs=wildMobs.species().join(',');
+        const biome=wild.biomeAt(Math.round(x),Math.round(z));
+        r.domElement.dataset.biome=biome;
+        const label=biome[0].toUpperCase()+biome.slice(1)+' · '+(sky?.phase??'Day');
+        if(label!==wildLabel){wildLabel=label;onWildLabel(label);}
         if(scene.fog instanceof T.Fog){scene.fog.color.copy(tintFog);scene.fog.near=24-fogLevel*17;scene.fog.far=42-fogLevel*15;}
         if(scene.background instanceof T.Color)scene.background.copy(tintFog);
         if(feet<WORLD_MIN_Y-4){const p=wild.spawn;x=p.x;z=p.z;feet=p.y;velocity=0;}
       }
+      if(!active)delete r.domElement.dataset.gait;
       const walking=reduce?0:Math.sin(stride)*moving, bob=walking*.028;
       const t=Math.min(1,(time-attack)/310), hitSwing=reduce?0:Math.sin(t*Math.PI);
       rig.group.visible=mode!==0;
@@ -430,16 +479,16 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   }
   raf=requestAnimationFrame(draw);
   return {
-    world(next:View,fov=99,seedValue='Wildermere',nextBuild?:SceneBuild){seed=seedValue;build=nextBuild??null;camera.fov=fov;camera.updateProjectionMatrix();compose(next);aimed(-1);},
+    world(next:View,fov=99,seedValue='Wildermere',nextBuild?:SceneBuild){seed=seedValue;build=nextBuild??null;camera.fov=baseFov=fov;camera.updateProjectionMatrix();compose(next);aimed(-1);},
     perspective(next:PlayerView){mode=next;},
     editBlock(block:BuildingBlock|null){
       if(!active||view!=='wilds'||!wild||!stream||mode===2)return false;
       sight.getWorldDirection(sightDirection);
       const hit=wild.hitTest(sight.position,sightDirection,5.5);if(!hit)return false;
-      const p=block?hit.adjacent:hit.hit;
+      const p=block&&!isPlantBlock(hit.id)?hit.adjacent:hit.hit;
       if(p.y<=WORLD_MIN_Y||p.y>=WORLD_MAX_Y)return false;
       if(block&&isSolidBlock(wild.getBlock(p.x,p.y,p.z)))return false;
-      if(block&&Math.abs(x-p.x)<.722&&Math.abs(z-p.z)<.722&&feet<p.y+1&&feet+1.76>p.y)return false;
+      if(block&&Math.abs(x-p.x)<.722&&Math.abs(z-p.z)<.722&&feet<p.y+1&&feet+standingHeight>p.y)return false;
       const next=(block?blockInfo(block).number:0) as BlockId;
       if(!wild.setBlock(p.x,p.y,p.z,next))return false;
       stream.mark(p.x,p.z);return true;
@@ -467,14 +516,20 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     jump(down:boolean){if(down)keys.add(' ');else keys.delete(' ');},
 
     setMenuMotion(mode:MenuMotionMode){menuMotion=mode;},
-    fov(n:number){camera.fov=n;camera.updateProjectionMatrix()},
-    active(on:boolean){active=on;keys.clear();axis=[0,0];},
-    key(k:string,down:boolean){if(down)keys.add(k);else keys.delete(k)},
-    look(dx:number,dy:number){if(active){yaw-=dx*.0033;pitch=T.MathUtils.clamp(pitch-dy*.0033,-1.48,1.48)}},
+    fov(n:number){baseFov=n;camera.fov=n;camera.updateProjectionMatrix()},
+    active(on:boolean){active=on;keys.clear();axis=[0,0];wTap=-Infinity;sprinting=false;},
+    key(k:string,down:boolean){
+      if(down){
+        if(active&&k==='w'&&!keys.has(k)){const now=performance.now();sprinting=now-wTap<=275;wTap=now;}
+        if(k==='shift')sprinting=false;
+        keys.add(k);
+      }else{keys.delete(k);if(k==='w')sprinting=false;}
+    },
+    look(dx:number,dy:number){if(active){const gain=keys.has('c')?.00115:.0033;yaw-=dx*gain;pitch=T.MathUtils.clamp(pitch-dy*gain,-1.48,1.48)}},
     move(s:number,f:number){axis=[s,f]},
     swing(){attack=performance.now()},
     target(){return selected},
-    stop(){stopped=true;[hand,rig.group,portrait.group].forEach(disposePlayerModel);skin.texture.dispose();stream?.dispose();wildSaves.clear();selectOutline.geometry.dispose();selectOutline.material.dispose();scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});portraitRenderer?.dispose();portraitRenderer?.forceContextLoss();portraitRenderer?.domElement.remove();cancelAnimationFrame(raf);resize.disconnect();r.domElement.removeEventListener('webglcontextlost',contextLost);r.dispose();boxgeo.dispose();plantGeo.dispose();grassGeo.dispose();exhibitHit.dispose();Object.values(mats).forEach(m=>m.dispose());texs.concat(labels).forEach(t=>t.dispose());transient.forEach(m=>m.dispose());r.domElement.remove()},
+    stop(){stopped=true;[hand,rig.group,portrait.group].forEach(disposePlayerModel);skin.texture.dispose();wildMobs?.dispose();wildSky?.dispose();stream?.dispose();wildSaves.clear();selectOutline.geometry.dispose();selectOutline.material.dispose();scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});portraitRenderer?.dispose();portraitRenderer?.forceContextLoss();portraitRenderer?.domElement.remove();cancelAnimationFrame(raf);resize.disconnect();r.domElement.removeEventListener('webglcontextlost',contextLost);r.dispose();boxgeo.dispose();plantGeo.dispose();grassGeo.dispose();exhibitHit.dispose();Object.values(mats).forEach(m=>m.dispose());texs.concat(labels).forEach(t=>t.dispose());transient.forEach(m=>m.dispose());r.domElement.remove()},
   };
 }
 

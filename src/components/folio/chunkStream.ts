@@ -35,7 +35,7 @@ export function streamWilds(world:ChunkWorld,materials:Record<string,T.Material>
  }
  function renderNext(){
    const edit=dirty.entries().next().value;
-   if(edit){dirty.delete(edit[0]);if(meshes.has(edit[0]))rebuild(...edit[1]);return;}
+   if(edit){dirty.delete(edit[0]);if(meshes.has(edit[0]))rebuild(edit[1][0],edit[1][1]);return;}
    const next=soon.shift();if(next)rebuild(...next);
  }
  function mark(x:number,z:number){
