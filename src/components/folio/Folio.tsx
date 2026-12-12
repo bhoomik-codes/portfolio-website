@@ -56,12 +56,12 @@ export default function Folio(){
  useEffect(()=>{
    engine.current?.active(screen==='play');
    if(screen==='play'){surface.current?.focus({preventScroll:true});}
-   else if(document.pointerLockElement===surface.current)document.exitPointerLock?.();
+   else{motion.current.pointer=-1;stick.current=-1;if(surface.current&&document.pointerLockElement===surface.current)document.exitPointerLock?.();}
  },[screen]);
  useEffect(()=>{
    const lockChanged=()=>{const now=!!surface.current&&document.pointerLockElement===surface.current;if(!now&&locked.current&&status.current.screen==='play'){motion.current.pointer=-1;setScreen('pause')}locked.current=now};
    document.addEventListener('pointerlockchange',lockChanged);
-   const look=(e:MouseEvent)=>{if(document.pointerLockElement===surface.current){motion.current.pointer=-2;engine.current?.look(e.movementX,e.movementY)}};
+   const look=(e:MouseEvent)=>{if(surface.current&&document.pointerLockElement===surface.current){motion.current.pointer=-2;engine.current?.look(e.movementX,e.movementY)}};
    document.addEventListener('mousemove',look);
    return()=>{document.removeEventListener('pointerlockchange',lockChanged);document.removeEventListener('mousemove',look)};
  },[]);
@@ -133,7 +133,7 @@ export default function Folio(){
    return()=>{window.removeEventListener('keydown',key);window.removeEventListener('keyup',up)};
  });
  function dragStart(e:PointerEvent<HTMLDivElement>){
-   if(e.button!==0||motion.current.pointer===-2)return;
+   if(e.button!==0||document.pointerLockElement===e.currentTarget)return;
    motion.current={pointer:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
  }
  function drag(e:PointerEvent<HTMLDivElement>){
