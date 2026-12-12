@@ -14,3 +14,7 @@ Cabin reference: Aspen A-Frame, Minecraft Blueprints (CC0). The game uses origin
 https://minecraftblueprints.org/build/aspen-aframe
 
 Pinned asset source: https://github.com/mark-wiemer/mineclonia/tree/209ec2dc96adbf7f5ba083816d90596492ec53b5/mods/ITEMS/mcl_core/textures
+
+Menu typeface: Minecraft Regular, copyright © 2017 Jacob Debono / JDGraphics Fonts. The embedded font is marked “Free for Commercial Use” and contains no embedding restriction.
+https://www.dafont.com/minecraft.font
+Source of the unchanged WOFF2 build: https://github.com/andrewwoan/woan-minecraft-folio

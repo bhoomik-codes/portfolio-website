@@ -1,5 +1,6 @@
+@font-face{font-family:FolioUI;src:url('/portfolio-website/folio/jdgraphics.woff2') format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:FolioPixel;src:url('/portfolio-website/folio/pixel.ttf') format('truetype');font-weight:400 700;font-display:swap}
-.folio-game{position:fixed;inset:0;display:block;z-index:50;overflow:hidden;isolation:isolate;background:#263e32;color:#fff;font:400 clamp(17px,2.5vw,22px)/1.2 FolioPixel,monospace;text-shadow:2px 2px #292929;--edge:#141413;--frame-width:min(474px,calc(100vw - 32px));--slot:clamp(30px,5.05vw,55px)}
+.folio-game{position:fixed;inset:0;display:block;z-index:50;overflow:hidden;isolation:isolate;background:#263e32;color:#fff;font:400 clamp(17px,2.5vw,22px)/1.2 FolioUI,FolioPixel,monospace;text-shadow:2px 2px #292929;--edge:#141413;--frame-width:min(474px,calc(100vw - 32px));--slot:clamp(30px,5.05vw,55px)}
 .folio-game :is(button,a,input){font:inherit;letter-spacing:0}
 .folio-game a{color:inherit}
 .folio-game :is(h1,h2,p){margin:0}
@@ -18,7 +19,7 @@
 .fg-progress i{display:block;height:100%;background:#ffded6;animation:fg-fill .65s ease-out both}
 @keyframes fg-fill{from{width:5%}to{width:100%}}
 .fg-title{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(54px,9vh,110px);background:radial-gradient(ellipse at 51% 47%,#04090810 5%,#05080452 100%);padding:15px 12px 70px}
-.fg-logo{position:relative;text-align:center;transform:perspective(700px) rotateX(10deg);user-select:none;color:#dfd8cf;margin-top:-1vh}
+.fg-logo{font-family:FolioPixel,monospace;position:relative;text-align:center;transform:perspective(700px) rotateX(10deg);user-select:none;color:#dfd8cf;margin-top:-1vh}
 .fg-logo h1{font-size:clamp(63px,15vw,220px);line-height:.7;letter-spacing:-.087em;padding-right:.09em;font-weight:700;text-shadow:0 3px #aa9c94,0 7px #867974,0 12px #4d4543,0 17px #2d2828,0 21px #131415,4px 24px #161216,-4px 24px #161216; -webkit-text-stroke:clamp(1px,.34vw,5px) #282424;paint-order:stroke fill}
 .fg-logo strong{display:block;color:#eee8dc;font-size:clamp(25px,5vw,66px);margin-top:clamp(16px,3vh,34px);font-weight:700;letter-spacing:.105em;text-shadow:3px 3px #2a2524,0 6px #403a34;-webkit-text-stroke:2px #2e2926;paint-order:stroke fill}
 .fg-logo>span{position:absolute;white-space:nowrap;right:-14%;bottom:8%;transform:rotate(-18deg);font-size:clamp(14px,2.5vw,36px);color:#ffeb38;text-shadow:2px 3px #333806;animation:fg-splash 2s ease-in-out infinite alternate}

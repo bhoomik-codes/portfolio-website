@@ -43,7 +43,7 @@ export default function Folio(){
    (async()=>{
      try{const list=JSON.parse(localStorage.getItem('folio-visits')||'[]');if(Array.isArray(list))setVisits(list.filter(x=>typeof x==='string'));}catch{}
      try{
-       await Promise.race([document.fonts.load('600 34px FolioPixel'),new Promise(resolve=>window.setTimeout(resolve,1600))]);
+       await Promise.race([Promise.all([document.fonts.load('600 34px FolioPixel'),document.fonts.load('34px FolioUI')]),new Promise(resolve=>window.setTimeout(resolve,1600))]);
        const {boot}=await import('./engine');if(!alive||!host.current)return;
        engine.current=boot(host.current,setAim,()=>{setAvailable(false);setScreen('title');if(document.pointerLockElement===surface.current)document.exitPointerLock?.();});
      }catch(error){console.error("Folio renderer failed:",error);if(alive)setAvailable(false)}
@@ -223,7 +223,7 @@ export default function Folio(){
        <li><a href="https://www.youtube.com/watch?v=lf9ZBsi24m4" target="_blank" rel="noopener noreferrer">Andrew Woan’s tutorial</a> · Block-build composition and the Blender-to-browser workflow.</li>
        <li><a href="https://github.com/Moo-Ack-Productions/MCprep" target="_blank" rel="noopener noreferrer">MCprep</a> · Blender add-on used in Woan’s workflow. Folio’s worlds are built in code instead.</li>
        <li><a href="https://github.com/mark-wiemer/mineclonia/blob/main/LEGAL.md" target="_blank" rel="noopener noreferrer">Pixel Perfection via Mineclonia</a> · 16×16 game textures. CC BY-SA 4.0.</li>
-       <li><a href="https://github.com/google/fonts/tree/main/ofl/pixelifysans" target="_blank" rel="noopener noreferrer">Pixelify Sans</a> · The game font. SIL OFL 1.1.</li>
+       <li><a href="https://www.dafont.com/minecraft.font" target="_blank" rel="noopener noreferrer">JDGraphics / Jacob Debono</a> · The menu font used by Woan. Pixelify Sans is used for the custom title.</li>
        <li><a href="/portfolio-website/folio/CREDITS.txt" target="_blank" rel="noopener noreferrer">Full asset credits</a> · Licenses and pinned sources.</li>
      </ul><Stone onClick={()=>setScreen(returnTo)}>Back</Stone>
    </div></section>}
