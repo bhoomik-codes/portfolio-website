@@ -8,7 +8,7 @@ import type {Engine} from './engine';
 import './folio.css';
 
 type Screen='boot'|'title'|'worlds'|'social'|'terrain'|'play'|'pause'|'inventory'|'options'|'guide'|'exhibit'|'discoveries'|'info';
-const HREF='/portfolio-website/portfolio/';
+const HREF='/portfolio-website/portfolio';
 const socials=[
  {name:'GitHub',detail:'Source code and experiments',href:'https://github.com/bhoomik-codes'},
  {name:'LinkedIn',detail:'Work, hackathons and updates',href:'https://www.linkedin.com/in/bhoomik-sevta/'},
