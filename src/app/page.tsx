@@ -26,22 +26,22 @@ const work = [
     links: [{ name: 'Project source', href: `${github}/codex-3-hackathon/tree/sentinel-guarded-triage` }],
   },
   {
-    id: 'evenly',
-    name: 'Evenly',
-    type: 'FULL-STACK / LIVE WEB + ANDROID',
-    headline: 'Shared expenses, without the spreadsheet.',
-    details: 'A group expense tracker with QR invites, live balances, and settlement confirmation. The web and native Android apps share a Supabase backend so the group sees the same ledger.',
-    stack: 'Kotlin · JavaScript · Supabase',
-    links: [{ name: 'Live web app', href: 'https://evenly-expenses.onrender.com/' }, { name: 'Android source', href: `${github}/evenly-android` }],
+    id: 'kurumi',
+    name: 'KURUMI',
+    type: 'LOCAL AI / DESKTOP SOFTWARE',
+    headline: 'A desktop workspace for local models.',
+    details: 'An Electron client for running and managing local AI models. The interface brings together streaming Ollama chat, model discovery, and document retrieval, with chat history saved in SQLite.',
+    stack: 'Electron · TypeScript · Ollama · SQLite',
+    links: [{ name: 'Project source', href: `${github}/kurumi` }],
   },
   {
-    id: 'guddu',
-    name: 'Guddu Prepper',
-    type: 'EDTECH / NATIVE ANDROID PREVIEW',
-    headline: 'Study anywhere, even offline.',
-    details: 'A Class 10 social science study app with 4,085 practice items across 22 chapters. The native Kotlin app bundles quizzes, written-answer rubrics, and map drills for offline practice.',
-    stack: 'Kotlin · Android Views · GitHub Actions',
-    links: [{ name: 'Android preview', href: `${github}/Guddu-Prepper/releases/tag/android-preview-v1.1.0` }, { name: 'Web companion', href: 'https://bhoomik-codes.github.io/Guddu-Prepper/' }],
+    id: 'ibvap',
+    name: 'IBVAP',
+    type: 'SMART INDIA HACKATHON / TEAM PROTOTYPE',
+    headline: 'An incident timeline built for review.',
+    details: 'A Smart India Hackathon 2026 prototype (PS 26187) for reviewing CCTV incidents. Human operators can inspect a timeline and see the evidence records attached to each event.',
+    stack: 'Case review · Event timeline · Evidence records',
+    links: [{ name: 'Project source', href: `${github}/sih-2026-raw` }],
   },
 ];
 
@@ -61,15 +61,15 @@ function ProjectVisual({ id }: { id: string }) {
     <div className="guard-choices"><b>✓ ALLOW</b><b>• REVIEW</b><b>× BLOCK</b></div>
     <div className="visual-footer"><i /> <span>ROUTED TOOLS ONLY</span><b>MCP</b></div>
   </div>;
-  if (id === 'evenly') return <div className="visual visual-evenly" aria-hidden="true">
-    <div className="visual-label"><span>GROUP LEDGER</span><span>WEB + ANDROID</span></div>
-    <div className="ledger"><div><span>EXAMPLE EXPENSE</span><strong>₹1,200</strong></div><div><small>Example split</small><b>₹400</b><b>₹400</b><b>₹400</b></div></div>
-    <div className="visual-footer"><i /> <span>ONE SHARED BALANCE</span><b>03 MEMBERS</b></div>
+  if (id === 'ibvap') return <div className="visual visual-ibvap" aria-hidden="true">
+    <div className="visual-label"><span>INCIDENT REVIEW</span><span>PROTOTYPE</span></div>
+    <div className="event-console"><span>CASE OPENED</span><span>EVIDENCE LOGGED</span><span>REVIEW COMPLETE</span></div>
+    <div className="visual-footer"><i /> <span>ILLUSTRATIVE WORKFLOW</span><b>PS 26187</b></div>
   </div>;
-  return <div className="visual visual-guddu" aria-hidden="true">
-    <div className="visual-label"><span>STUDY SESSION</span><span>OFFLINE</span></div>
-    <div className="study"><strong>04<span> / 10</span></strong><div className="study-bars">{Array.from({length:10}, (_, i)=><i key={i} className={i<4?'done':''}/>)}</div><small>PRACTICE ROUND</small></div>
-    <div className="visual-footer"><i /> <span>CLASS 10 SOCIAL SCIENCE</span><b>22 CHAPTERS</b></div>
+  return <div className="visual visual-kurumi" aria-hidden="true">
+    <div className="visual-label"><span>MODEL CONSOLE</span><span>LOCAL RUNTIME</span></div>
+    <div className="model-console"><span>OLLAMA SESSION</span><div>› Prompt</div><div className="stream-line">‹ Streaming reply <b /></div></div>
+    <div className="visual-footer"><i /> <span>DESKTOP WORKSPACE</span><b>SQLITE HISTORY</b></div>
   </div>;
 }
 
@@ -90,7 +90,7 @@ export default function Home() {
         <div className="hero-copy">
           <p className="kicker"><i /> SOFTWARE ENGINEERING · JAIPUR, INDIA</p>
           <h1 id="hero-title">Bhoomik<br />Sevta<span>.</span></h1>
-          <p className="hero-description">I build software for shared expenses, offline learning, and AI workflows that need a human in charge.</p>
+          <p className="hero-description">I build local AI tools and software that helps people review evidence and stay in charge of automated decisions.</p>
           <div className="hero-actions"><a className="button" href="#projects">Explore my work <Arrow /></a><a className="text-link" href={resume}>Download résumé <Arrow down /></a></div>
         </div>
         <figure className="portrait">
@@ -100,7 +100,7 @@ export default function Home() {
       </section>
 
       <section className="work-section wrap" id="projects" aria-labelledby="work-title">
-        <div className="section-head"><p className="kicker">01 / SELECTED WORK</p><h2 id="work-title">What I’ve built</h2><p>Two team prototypes, a live expense app, and an offline Android study tool.</p></div>
+        <div className="section-head"><p className="kicker">01 / SELECTED WORK</p><h2 id="work-title">What I’ve built</h2><p>Computer vision, policy controls for AI tools, and a desktop workspace for local models.</p></div>
         <div className="project-grid">{work.map((project, i) => <article className="project" id={project.id} key={project.id}>
           <ProjectVisual id={project.id} />
           <div className="project-content">
