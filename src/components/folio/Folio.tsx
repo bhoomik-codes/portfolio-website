@@ -9,6 +9,12 @@ import './folio.css';
 
 type Screen='boot'|'title'|'worlds'|'social'|'terrain'|'play'|'pause'|'inventory'|'options'|'guide'|'exhibit'|'discoveries'|'info';
 const HREF='/portfolio-website/portfolio';
+const splashLines=[
+ 'Built block by block!', 'Punch a project!', 'No creepers. Probably.', 'Now with 99° FOV!',
+ 'Press E. There’s loot.', 'Local AI. Local blocks.', 'A wild résumé appears!',
+ 'Spawned in Jaipur!', 'One more build!', 'Still in adventure mode!', 'Three worlds to explore!',
+];
+const splashKey='bixpurr-last-title-splash';
 const socials=[
  {name:'GitHub',detail:'Source code and experiments',href:'https://github.com/bhoomik-codes'},
  {name:'LinkedIn',detail:'Work, hackathons and updates',href:'https://www.linkedin.com/in/bhoomik-sevta/'},
@@ -31,6 +37,7 @@ export default function Folio(){
  const [selected,setSelected]=useState(0),[aim,setAim]=useState(-1),[opened,setOpened]=useState(-1);
  const [visits,setVisits]=useState<string[]>([]),[fov,setFov]=useState(99),[available,setAvailable]=useState(true),[query,setQuery]=useState('');
  const [toast,setToast]=useState(''),[swing,setSwing]=useState(false);
+ const [splash,setSplash]=useState(splashLines[0]),lastSplash=useRef('');
  const host=useRef<HTMLDivElement>(null),surface=useRef<HTMLDivElement>(null),engine=useRef<Engine|null>(null);
  const resume=useRef<HTMLAnchorElement>(null),timer=useRef(0),messageTimer=useRef(0),swingTimer=useRef(0);
  const motion=useRef({pointer:-1,x:0,y:0}),stick=useRef<number>(-1);
@@ -53,6 +60,19 @@ export default function Folio(){
    window.addEventListener('blur',onBlur);
    return()=>{alive=false;window.clearTimeout(startup);[timer,messageTimer,swingTimer].forEach(t=>window.clearTimeout(t.current));engine.current?.stop();engine.current=null;window.removeEventListener('blur',onBlur)};
  },[]);
+ useEffect(()=>{
+   if(screen!=='title')return;
+   const frame=requestAnimationFrame(()=>{
+     let previous=lastSplash.current;
+     try{previous=sessionStorage.getItem(splashKey)||previous}catch{}
+     const choices=splashLines.filter(line=>line!==previous);
+     const next=choices[Math.floor(Math.random()*choices.length)];
+     lastSplash.current=next;
+     try{sessionStorage.setItem(splashKey,next)}catch{}
+     setSplash(next);
+   });
+   return()=>cancelAnimationFrame(frame);
+ },[screen]);
  useEffect(()=>{
    engine.current?.active(screen==='play');
    if(screen==='play'){surface.current?.focus({preventScroll:true});}
@@ -157,7 +177,7 @@ export default function Folio(){
    {screen==='boot'&&<div className="fg-boot"><div className="fg-bootmark"><Icon name="cabin"/><strong>BIXPURR</strong><span>FOLIO STUDIO</span></div><div className="fg-progress"><i/></div><span>Starting game…</span></div>}
    {screen==='title'&&<div className="fg-title">
      <button className="fg-info" type="button" onClick={()=>{setReturnTo('title');setScreen('info')}}>ⓘ Info</button>
-     <div className="fg-logo"><h1>BIXPURR</h1><strong>FOLIO EDITION</strong><span>Built block by block!</span></div>
+     <div className="fg-logo"><h1>BIXPURR</h1><strong>FOLIO EDITION</strong><span>{splash}</span></div>
      <div className="fg-titlebuttons">
        <Stone onClick={()=>setScreen('worlds')}>Explore Folio</Stone>
        <Stone onClick={()=>{setSocialBack('title');setScreen('social')}}>Social Servers</Stone>
