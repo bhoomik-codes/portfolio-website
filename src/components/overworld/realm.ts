@@ -6,7 +6,7 @@ export const marks = [
   { id:'kurumi', name:'KURUMI', place:'Workshop', x:-7, z:7, y:5.0, sigil:'✦', color:'#d2aaf7' },
   { id:'ibvap', name:'IBVAP', place:'Archive', x:7, z:6, y:5.9, sigil:'≡', color:'#f2a79d' },
   { id:'recognition', name:'Trophy Hall', place:'Trophy Hall', x:0, z:-11.25, y:5.1, sigil:'★', color:'#ffe097' },
-  { id:'about', name:'About', place:'Builder’s Cabin', x:0, z:10.5, y:4.5, sigil:'◉', color:'#fce7b1' },
+  { id:'about', name:'About', place:'Builder’s Cabin', x:0, z:10.5, y:5.4, sigil:'◉', color:'#fce7b1' },
 ] as const;
 
 type Cube = {x:number;y:number;z:number;w:number;h:number;d:number;mat:string};
@@ -145,6 +145,8 @@ export function createRealm(host:HTMLElement, status:{
       box(x,1.58,z+1.44,.45,2.38,.45,timber);
       lantern(x,1.9,z+1.72);
     }
+    // Pavilion-inspired open colonnade, built from our own geometry.
+    for(const x of [-1.30,1.30]){box(x,1.40,z+1.47,.16,1.91,.17,oak);box(x,.58,z+1.47,.29,.20,.27,stone)}
     box(0,2.65,z,5.02,.35,3.43,timber);
     for(let i=0;i<4;i++)box(0,2.96+i*.22,z,5.33-i*.92,.26,3.76,mat(['#593d55','#795570','#916980','#9f7087'],i/4));
     const y=1.2;
@@ -162,13 +164,28 @@ export function createRealm(host:HTMLElement, status:{
     box(0,2.73,z+1.91,.22,.22,.031,'#f1c472');
   }
   {
+    // Builder’s Cabin: an original small-scale take on the Aspen A-Frame silhouette.
     const x=0,z=10.25;
-    foundation(x,z,3.15,3.48);box(x,1.34,z+.29,2.97,1.65,2.47,oak);
-    for(const xx of [-1.32,1.32]){box(x+xx,1.48,z-1.15,.30,1.98,.29,timber);lantern(x+xx,1.6,z-1.38)}
-    box(x,1.19,z-.97,.68,1.41,.065,timber);window(x+.70,1.56,z-1.03,'#ffd480');
-    for(let i=0;i<4;i++)box(x,2.27+i*.19,z,3.62-i*.69,.21,3.65,mat(['#5b6f6c','#6d837b','#7f9383','#98a996'],i/4));
-    box(x-.73,2.86,z+.91,.42,.89,.42,stoneDark);box(x-.75,3.34,z+.91,.58,.12,.55,stoneDark);
-    box(x+1.15,.56,z-1.79,.52,.27,.60,'#767360');
+    foundation(x,z,3.18,3.63);
+    box(x,1.47,z-1.24,3.03,1.96,.38,oak);
+    for(const side of [-1,1]){
+      box(x+side*1.38,1.28,z,.34,1.66,2.72,wood);
+      box(x+side*1.33,1.51,z+1.45,.30,2.11,.34,timber);
+      lantern(x+side*1.31,1.78,z+1.68);
+      box(x+side*.77,1.40,z+1.40,.97,1.49,.035,'#9ad9d8');
+    }
+    box(x,2.28,z+1.43,2.81,.13,.15,timber);
+    box(x,1.23,z+1.40,.07,1.44,.12,timber);
+    box(x,2.50,z+1.39,1.44,.45,.043,'#9ad9d8');
+    box(x,2.82,z+1.42,.81,.22,.045,'#9ad9d8');
+    box(x-.58,.73,z+.53,1.15,.34,.58,oak);
+    box(x+.78,.99,z+.01,.29,.78,.41,'#6c5369');
+    for(let i=0;i<8;i++){
+      const shade=mat(['#4d4559','#5c5367','#67596f','#725e72'],i/8);
+      box(x,2.18+i*.28,z,3.98-i*.44,.305,3.84,shade);
+    }
+    box(x,4.20,z,.16,.24,3.84,timber);
+    box(x+1.12,.55,z+1.70,.61,.22,.58,'#767360');
   }
   {
     for(let i=0;i<8;i++){const a=i*Math.PI/4;box(Math.cos(a)*.59,.14,3.1+Math.sin(a)*.59,.32,.26,.32,stoneDark)}

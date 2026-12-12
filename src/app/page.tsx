@@ -98,7 +98,7 @@ export default function Home() {
           <div className="hero-actions"><a className="button" href="#projects">See selected work <Arrow /></a><a className="text-link" href={resume} download>Download résumé <Arrow down /></a></div>
         </div>
         <Overworld />
-        <p className="world-credit">Original island and builds · <a href="https://kenney.nl/assets/voxel-pack">Voxel Pack textures by Kenney (CC0)</a></p>
+        <p className="world-credit">Original island and builds · <a href="https://kenney.nl/assets/voxel-pack">Voxel Pack textures by Kenney (CC0)</a> · Build references: <a href="https://minecraftblueprints.org/build/aspen-aframe">Aspen A-Frame</a>, <a href="https://minecraftblueprints.org/build/park-pavilion">Park Pavilion</a></p>
       </section>
 
       <section className="work-section wrap" id="projects" aria-labelledby="work-title">
