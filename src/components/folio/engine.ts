@@ -23,7 +23,7 @@ export type PlayerView=0|1|2;
 export type MenuMotionMode = 'system'|'on'|'off';
 export type SceneBuild=VenueBuild;
 const skinKey='bixpurr-player-skin-v1';
-export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void, onSwim:(wet:boolean)=>void, onWildLabel:(label:string)=>void) {
+export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void, onSwim:(wet:boolean)=>void, onWildLabel:(label:string)=>void, onFlight:(flying:boolean)=>void) {
   const r=new T.WebGLRenderer({antialias:false,powerPreference:'low-power'});
   r.setPixelRatio(Math.min(devicePixelRatio,1.35));r.outputColorSpace=T.SRGBColorSpace;
   host.appendChild(r.domElement);
@@ -106,6 +106,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   let scene=new T.Scene(), view:View='menu', active=false,automationLive=false, selected=-1,last=0,raf=0,menuElapsed=0;
   let yaw=0,pitch=.035,x=0,z=1.8,feet=0,velocity=0,stride=0,attack=-1000,axis=[0,0],eyeY=1.67;
   let swimming=false,waterClock=0,waterTool=false,baseFov=99,wTap=-Infinity,sprinting=false;
+  let flying=false, jumpTap=-Infinity;
   let wildMobs:ReturnType<typeof createWildMobs>|null=null;
   let wildSky:ReturnType<typeof createWildDaylight>|null=null,dayClock=0,wildLabel='';
   let sun:T.DirectionalLight,ambient:T.HemisphereLight;
@@ -160,7 +161,22 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   const keys=new Set<string>(), ray=new T.Raycaster(), facing=new T.Vector2(), temp=new T.Object3D();
   let menuMotion:MenuMotionMode='system';
   const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
+  function setFlying(next:boolean){
+    if(flying===next)return;
+    flying=next;velocity=0;jumpTap=-Infinity;onFlight(next);
+  }
+  function setJump(down:boolean){
+    if(!down){keys.delete(' ');return;}
+    if(!active||keys.has(' '))return;
+    keys.add(' ');
+    if(wild){
+      const now=performance.now();
+      if(now-jumpTap<=300)setFlying(!flying);
+      else jumpTap=now;
+    }
+  }
   function compose(next:View){
+    setFlying(false);jumpTap=-Infinity;
     redView?.dispose();redView=null;circuit=null;redClock=0;redRevision=-1;daylightPower=15;wasBell=false;
     wildMobs?.dispose();wildMobs=null;wildSky?.dispose();wildSky=null;
     stream?.dispose();stream=null;wild=null;cabin=null;selectOutline.visible=false;fogLevel=waterFogLevel=0;diagnostics(next);
@@ -367,7 +383,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     }else{
       let moving=0;
       const wet=!!wild&&submergedAt(wild,{x,y:feet,z});
-      let crouch=keys.has('shift')&&!wet;
+      let crouch=keys.has('shift')&&!wet&&!flying;
       if(wild&&!crouch)crouch=overlapsWild(wild,{x,y:feet,z})&&!overlapsWild(wild,{x,y:feet,z},crouchingHeight);
       const height=crouch?crouchingHeight:standingHeight;
       const targetFov=keys.has('c')?Math.max(13,baseFov/4):baseFov;
@@ -378,16 +394,22 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
         let side=axis[0]+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
         let forward=-axis[1]+Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
         const norm=Math.max(1,Math.hypot(side,forward));side/=norm;forward/=norm;
-        const running=sprinting&&forward>0&&!crouch&&(!wet);
-        r.domElement.dataset.gait=wet?'swim':crouch?'crouch':running?'sprint':'walk';
-        const groundAdhesive=wild?adhesiveBlock(wild.getBlock(Math.round(x),Math.floor(feet-.025),Math.round(z))):null;
-        const speed=(wet?(keys.has(' ')?3.2:2.65):crouch?1.9:running?6.7:4.35)*dt*(groundAdhesive==='honey'?.42:1);
+        const running=sprinting&&forward>0&&!crouch&&(flying||!wet);
+        r.domElement.dataset.gait=flying?'fly':wet?'swim':crouch?'crouch':running?'sprint':'walk';
+        const groundAdhesive=wild&&!flying?adhesiveBlock(wild.getBlock(Math.round(x),Math.floor(feet-.025),Math.round(z))):null;
+        const speed=(flying?(running?15:9.5):wet?(keys.has(' ')?3.2:2.65):crouch?1.9:running?6.7:4.35)*dt*(groundAdhesive==='honey'?.42:1);
         let dx=(side*Math.cos(yaw)-forward*Math.sin(yaw))*speed,dz=(-side*Math.sin(yaw)-forward*Math.cos(yaw))*speed;
         if(wild){
           const safe=recoverWild(wild,{x,y:feet,z},height);
           if(safe.y!==feet||safe.x!==x||safe.z!==z)velocity=0;
           x=safe.x;z=safe.z;feet=safe.y;
-          if(wet&&submergedAt(wild,safe)){
+          if(flying){
+            const climb=Number(keys.has(' '))-Number(keys.has('shift')||keys.has('swimdown'));
+            const flat=moveWild(wild,safe,dx,dz,height);
+            const vertical=sweepHeight(wild,flat,climb*5.6*dt,height);
+            dx=flat.x-x;dz=flat.z-z;x=flat.x;z=flat.z;feet=vertical.y;
+            if(climb<0&&vertical.hit)setFlying(false);
+          }else if(wet&&submergedAt(wild,safe)){
             const next=moveSwimming(wild,safe,velocity,dx,dz,height,keys.has(' '),keys.has('shift')||keys.has('swimdown'),dt);
             dx=next.position.x-x;dz=next.position.z-z;x=next.position.x;z=next.position.z;
             feet=next.position.y;velocity=next.velocity;
@@ -414,9 +436,9 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
           if(!canWalk(x,z+dz))dz=0;
           if(dz){z+=dz;feet=Math.max(feet,groundedAt(x,z,feet+(cabin?.58:1.001)))}
         }
-        moving=Math.min(1,Math.hypot(dx,dz)/Math.max(speed,.0001));
+        moving=flying?0:Math.min(1,Math.hypot(dx,dz)/Math.max(speed,.0001));
         if(moving)stride+=dt*(wet?7:crouch?9:running?15:12);
-        const inWater=!!wild&&submergedAt(wild,{x,y:feet,z});
+        const inWater=!!wild&&!flying&&submergedAt(wild,{x,y:feet,z});
         if(inWater!==swimming){swimming=inWater;onSwim(inWater)}
         if(!wild){
           const g=groundedAt(x,z,feet+.025);
@@ -631,12 +653,13 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     },
     rotatePortrait(dx:number){portraitYaw+=dx*.018;},
     swimDown(down:boolean){if(down)keys.add('swimdown');else keys.delete('swimdown');},
-    jump(down:boolean){if(down)keys.add(' ');else keys.delete(' ');},
+    jump:setJump,
 
     setMenuMotion(mode:MenuMotionMode){menuMotion=mode;},
     fov(n:number){baseFov=n;camera.fov=n;camera.updateProjectionMatrix()},
-    active(on:boolean,keepCircuits=false){active=on;automationLive=keepCircuits;keys.clear();axis=[0,0];wTap=-Infinity;sprinting=false;},
+    active(on:boolean,keepCircuits=false){active=on;automationLive=keepCircuits;keys.clear();axis=[0,0];wTap=jumpTap=-Infinity;sprinting=false;},
     key(k:string,down:boolean){
+      if(k===' '){setJump(down);return;}
       if(down){
         if(active&&k==='w'&&!keys.has(k)){const now=performance.now();sprinting=now-wTap<=275;wTap=now;}
         if(k==='shift')sprinting=false;

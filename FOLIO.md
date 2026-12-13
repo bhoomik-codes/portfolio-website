@@ -6,14 +6,14 @@ A static first-person browser game. Run `npm ci` and `npm run build` to produce 
 * Trophy Room: an explorable stone stronghold with primary projects and award pedestals.
 * Redstone Lab: a cavern gallery with smaller experiments and repositories.
 
-Desktop: WASD, mouse or drag, Space, Shift, 1–9, E, Esc, F/right click, R. Mobile: joystick, swipe to look, and touch action buttons. Default FOV 99. Discoveries, settings, and the imported skin stay in this browser. Item art and the reference-based character are not official Minecraft assets. See `public/folio/CREDITS.txt`.
+Desktop: WASD, mouse or drag, Space, Shift, 1–9, E, Esc, right click, R. Mobile: joystick, swipe to look, and touch action buttons. Default FOV 99. Discoveries, settings, and the imported skin stay in this browser. Item art and the reference-based character are not official Minecraft assets. See `public/folio/CREDITS.txt`.
 
 Browser game references: [noa](https://github.com/fenomas/noa) for a dedicated voxel game view; the user’s screenshots informed the flow and spacing. No code was copied from noa.
 
 ## Folio Edition 2.1
 
 - **Dressing Room:** import a standard 64×64 Java Edition PNG in Classic or Slim, or a legacy 64×32 PNG in Classic. Skins are validated, stored on this browser only, and used by the animated player, inventory portrait, and first-person right arm. Reset restores the original Folio skin.
-- **Wildermere:** choose a seed in Select World. The same seed reproduces its bounded terrain, tree layout and lake. WASD moves, Shift sprints, C crouches, Space jumps or swims, and F5 or V cycles first-person, third-person back, and third-person front views. On touch, use the on-screen camera and Jump / Swim controls.
+- **Wildermere:** choose a seed in Select World. The same seed reproduces its terrain, tree layout and lakes. WASD moves, Shift crouches, double-tap W to sprint, C zooms, Space jumps or swims, and F5 or V cycles first-person, third-person back, and third-person front views. On touch, use the on-screen camera and Jump / Swim controls.
 - **Creator Studio:** export a selected cuboid with WorldEdit `//copy` and `//schem save name`. Import a Sponge v2 or v3 `.schem` from Select World → Creator Studio. Plain Minecraft Target Blocks become exhibit anchors; leave two blocks of clearance above them and choose an existing exhibit for each marker. The preview starts outside the positive-Z edge facing toward the structure; leave an entrance on that edge or a path around it. The imported file and marker bindings stay in this session. Nothing is published. Send the final schematic, entrance direction and marker-to-exhibit list for a production world replacement.
 - Import approximates unsupported colors and block shapes; it ignores commands, entities and stateful block data. It does not read old MCEdit `.schematic` files or run Minecraft redstone. This is an explorer, not a survival or build editor.
 
@@ -53,7 +53,7 @@ references: [noa’s browser voxel engine](https://github.com/fenomas/noa) for
 chunk lifecycle and [FastNoiseLite](https://github.com/Auburn/FastNoiseLite) for
 noise design. Folio's code is local and does not depend on either library.
 
-Left-click to break; right-click or F to place. E opens the searchable Creative
+Left-click to break; right-click to place. E opens the searchable Creative
 block catalogue: pick a numbered hotbar slot, then pick its block. Desktop
 mouse wheel also changes slots. Touch uses the Break and Place buttons.
 
@@ -70,7 +70,7 @@ In Wildermere, hold Space (or the touch Jump / Swim button) to surface and
 hold Shift (or the touch Dive button) to descend. Move toward a normal-height
 shore while surfacing to climb out. Creative inventory tabs group placeable
 items; the search field spans all tabs. Equip a Water Bucket and use Place
-(right-click or F) against a block to pour; use Break (left-click) to scoop
+(right-click) against a block to pour; use Break (left-click) to scoop
 a source. Water falls and then spreads up to seven horizontal cells, with a
 different height at each distance. Solid blocks redirect flow, and removing
 the source drains it unless another source is feeding it. The browser game
@@ -78,9 +78,15 @@ does not implement waterlogging or infinite-source formation.
 Run `node scripts/check-wildermere-swim.mjs` and
 `node scripts/check-wildermere-fluid.mjs` for regression coverage.
 
+### Creative flight
+Double-tap Space or the touch Jump button in Wildermere to take off.
+Hold Space / Ascend to climb and Shift / Descend to lower yourself. Double-tap
+again to fall, or descend onto solid ground to land. Flight does not let you
+pass through blocks and is not available in Adventure worlds.
+
 ### Wildermere Redstone and height
 Select **Redstone demo seed** in the Wildermere world picker. Aim down at
-the lever in front of spawn and use right-click, F, or the touch use button.
+the lever in front of spawn and use right-click or the touch use button.
 The lever powers a line of dust and lights the lamp. The Creative Redstone
 tab contains real simulated components, not decorative copies: Redstone
 Dust (15 signal levels), Block, Lever, Stone Button, Stone Pressure Plate,
@@ -102,7 +108,7 @@ or placed. High builds use sparse storage. See
 [Mojang's Java Overworld height notes](https://www.minecraft.net/en-us/article/caves---cliffs--part-ii-out-today-java).
 
 Chest and hopper inventories use 27 and 5 real slots. Open a container with
-right-click/F, then pick a hotbar item and fill a slot. Hoppers pull from a
+right-click, then pick a hotbar item and fill a slot. Hoppers pull from a
 container above and push into their outlet every four redstone ticks; power
 locks a hopper. Comparators read fill ratio. For a side outlet, crouch and
 place the hopper against a chest's side; for down, place on top. Honey and
