@@ -64,3 +64,16 @@ share the block atlas with imported builds. Animals are passive, nearby and
 bounded; no animal state is saved. A four-minute cycle changes light and sky
 in Wildermere only. Shift crouches, double-tap and hold W to sprint, and hold
 C to zoom. Crafting, animal interactions, and multiplayer are not implemented.
+
+### Water and Creative inventory
+In Wildermere, hold Space (or the touch Jump / Swim button) to surface and
+hold Shift (or the touch Dive button) to descend. Move toward a normal-height
+shore while surfacing to climb out. Creative inventory tabs group placeable
+items; the search field spans all tabs. Equip a Water Bucket and use Place
+(right-click or F) against a block to pour; use Break (left-click) to scoop
+a source. Water falls and then spreads up to seven horizontal cells, with a
+different height at each distance. Solid blocks redirect flow, and removing
+the source drains it unless another source is feeding it. The browser game
+does not implement waterlogging or infinite-source formation.
+Run `node scripts/check-wildermere-swim.mjs` and
+`node scripts/check-wildermere-fluid.mjs` for regression coverage.

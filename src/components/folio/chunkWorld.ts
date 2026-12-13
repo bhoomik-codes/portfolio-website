@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createWildFluid,fluidHeight,type WaterState} from './wildFluid';
 import {atlasHeight,atlasWidth,terrainTiles,textureLocations} from './blockPack';
 
 export const CHUNK_SIZE=16,WORLD_MIN_Y=-24,WORLD_MAX_Y=80;
@@ -191,10 +192,21 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
  function unloadChunk(cx:number,cz:number){
    const k=key(cx,cz);loaded.delete(k);scratch.delete(k);
  }
- function getBlock(x:number,y:number,z:number):BlockId{
+ function rawBlock(x:number,y:number,z:number):BlockId{
    if(y<WORLD_MIN_Y||y>WORLD_MAX_Y)return 0;
    const cx=chunkCoord(x),cz=chunkCoord(z);
    return readChunk(cx,cz).blocks[index(x-cx*16,y,z-cz*16)];
+ }
+ const water=createWildFluid(WORLD_MIN_Y,WORLD_MAX_Y,(x,y,z)=>{
+   const id=rawBlock(x,y,z);return id===10?'source':isSolidBlock(id)?'solid':'open';
+ });
+ const waterState=water.state;
+ function waterSurface(x:number,y:number,z:number){
+   const state=waterState(x,y,z);return state<0?null:y+(waterState(x,y+1,z)>=0?1:fluidHeight(state));
+ }
+ function getBlock(x:number,y:number,z:number):BlockId{
+   const id=rawBlock(x,y,z);
+   return !isSolidBlock(id)&&id!==10&&water.flow(x,y,z)>=0?10:id;
  }
  function setBlock(x:number,y:number,z:number,id:BlockId){
    if(![x,y,z,id].every(Number.isSafeInteger)||y<=WORLD_MIN_Y||y>WORLD_MAX_Y||id!==0&&!materialsById.has(id))return false;
@@ -213,9 +225,9 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
      changed.set(i+AREA,0);c.blocks[i+AREA]=0;
      if(tall&&y+2<=WORLD_MAX_Y&&c.blocks[i+AREA*2]===273){changed.set(i+AREA*2,0);c.blocks[i+AREA*2]=0;}
    }
-   recount(c,i%AREA);return true;
+   recount(c,i%AREA);water.edited(x,y,z);return true;
  }
- function hitTest(origin:T.Vector3,direction:T.Vector3,max=6):Hit|null{
+ function hitTest(origin:T.Vector3,direction:T.Vector3,max=6,includeWater=false):Hit|null{
    const ox=origin.x+.5,oy=origin.y,oz=origin.z+.5;
    let x=Math.floor(ox),y=Math.floor(oy),z=Math.floor(oz),distance=0;
    const dx=direction.x,dy=direction.y,dz=direction.z;
@@ -229,6 +241,13 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
    for(let i=0;i<64&&distance<=max;i++){
      const id=getBlock(x,y,z),hit={x,y,z};
      if(id!==0&&id!==10&&!sameCell(previous,hit))return {hit,adjacent:previous,id,distance};
+     if(includeWater&&id===10&&waterState(x,y,z)===0){
+       const high=waterSurface(x,y,z)??y;
+       const end=Math.min(ax,ay,az,max);
+       const entry=oy+dy*distance;
+       const d=entry<=high?distance:dy<0?(high-oy)/dy:Infinity;
+       if(d<=end)return {hit,adjacent:previous,id,distance:d};
+     }
      previous=hit;
      if(ax<=ay&&ax<=az){distance=ax;ax+=tx;x+=sx;}
      else if(ay<=az){distance=ay;ay+=ty;y+=sy;}
@@ -274,7 +293,7 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
    const chunk=ensureChunk(cx,cz);
    const neighbors=[readChunk(cx-1,cz),readChunk(cx+1,cz),readChunk(cx,cz-1),readChunk(cx,cz+1)];
    const groups=new Map<number|string,MeshData>(),ox=cx*16,oz=cz*16;
-   const local=(x:number,y:number,z:number)=>{
+   const localRaw=(x:number,y:number,z:number)=>{
      if(y<WORLD_MIN_Y)return 3;
      if(y>WORLD_MAX_Y)return 0;
      if(x<0)return neighbors[0].blocks[index(15,y,z)];
@@ -283,6 +302,14 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
      if(z>=16)return neighbors[3].blocks[index(x,y,0)];
      return chunk.blocks[index(x,y,z)];
    };
+   function localWater(x:number,y:number,z:number,id=localRaw(x,y,z)):WaterState{
+     return id===10?0:isSolidBlock(id)?-1:water.flow(ox+x,y,oz+z);
+   }
+   function local(x:number,y:number,z:number){
+     const id=localRaw(x,y,z);
+     return localWater(x,y,z,id)>=0?10:id;
+   }
+   const cellHeight=(x:number,y:number,z:number,state:WaterState)=>local(x,y+1,z)===10?1:fluidHeight(state);
    // Cache occlusion flags once per chunk; hot neighbor lookups need no material map.
    const visibleThrough=new Uint8Array(274);
    visibleThrough[0]=visibleThrough[9]=visibleThrough[10]=1;
@@ -297,8 +324,11 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
    for(let z=0;z<16;z++)for(let x=0;x<16;x++){
      let tint:readonly [number,number,number]|undefined;
      const biomeTint=()=>tint??=grassTints[biomeAt(ox+x,oz+z)];
-     for(let y=WORLD_MIN_Y;y<=chunk.tops[z*16+x];y++){
-       const id=chunk.blocks[index(x,y,z)];if(!id)continue;
+     const top=Math.max(chunk.tops[z*16+x],water.highest(ox+x,oz+z));
+     for(let y=WORLD_MIN_Y;y<=top;y++){
+       const raw=chunk.blocks[index(x,y,z)];
+       const state=localWater(x,y,z,raw),id=state>=0?10:raw;if(!id)continue;
+       const waterTop=id===10?cellHeight(x,y,z,state):1;
        if(isPlantBlock(id)){
          if(!materials['world:plants'])continue;
          const d=dataFor('world:plants'),col=id===267||id>=272?biomeTint().map((n,i)=>n*[.40,.94,.26][i]):[1,1,1];
@@ -313,14 +343,19 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
        }
        for(const face of faces){
          const [dx,dy,dz]=face.step,next=local(x+dx,y+dy,z+dz);
-         if(id===10?(dy<0||next!==0&&!isPlantBlock(next)):(next===id||!visibleThrough[next]))continue;
+         const nextState=id===10&&next===10?localWater(x+dx,y+dy,z+dz):-1;
+         const nextTop=nextState>=0&&!dy?cellHeight(x+dx,y,z+dz,nextState):0;
+         if(id===10){
+           // Draw the exposed height of a waterfall or a step, not an internal face.
+           if(dy>0&&next===10||dy<0&&next!==0&&!isPlantBlock(next)||
+              !dy&&(nextTop>=waterTop||next!==10&&isSolidBlock(next)))continue;
+         }else if(next===id||!visibleThrough[next])continue;
          const tile=faceTile(id,dy),atlas=useAtlas&&!visibleThrough[id]&&!!tile&&!!textureLocations[tile];
          const d=dataFor(atlas?'world:atlas':id),begin=d.p.length/3;
          const shade=face.shade;
          const col=id===1&&dy!==-1?biomeTint():[1,1,1];
-         const lowerWater=id===10&&local(x,y+1,z)!==10;
          for(const [vx,vy,vz] of face.vertices){
-           d.p.push(x+vx-.5,y+vy-(lowerWater&&vy===1?.15:0),z+vz-.5);
+           d.p.push(x+vx-.5,y+(id===10?(vy?waterTop:nextTop):vy),z+vz-.5);
            d.n.push(dx,dy,dz);d.col.push(shade*col[0],shade*col[1],shade*col[2]);
          }
          texUV(d.uv,atlas?tile:undefined);
@@ -346,6 +381,7 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
    return {group,dispose(){for(const g of geometries)g.dispose();group.clear();}};
  }
  return {seed,spawn:{x:0,y:6,z:0},getBlock,setBlock,hitTest,ensureChunk,unloadChunk,meshChunk,surfaceAt,biomeAt,
+   waterState,waterSurface,tickWater:water.tick,waterPending:water.pending,
    editedChunks:()=>edits.size,loadedChunks:()=>loaded.size};
 }
 export type ChunkWorld=ReturnType<typeof createChunkWorld>;

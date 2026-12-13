@@ -60,3 +60,37 @@ export function recoverWild(world:World,p:Position,height:number):Position{
   }
   return {...spawn,y:Math.max(world.surfaceAt(spawn.x,spawn.z)+1,spawn.y+80)};
 }
+
+type SwimWorld=World&Pick<ChunkWorld,'waterSurface'>;
+export function submergedAt(world:SwimWorld,p:Position){
+  const y=Math.floor(p.y),x=Math.round(p.x),z=Math.round(p.z),surface=world.waterSurface(x,y,z);
+  return surface!==null&&surface>p.y+.035;
+}
+export function moveSwimming(world:SwimWorld,p:Position,velocity:number,dx:number,dz:number,height:number,rise:boolean,dive:boolean,dt:number){
+  const x=Math.round(p.x),y=Math.floor(p.y),z=Math.round(p.z);
+  const surface=world.waterSurface(x,y,z);
+  if(surface===null)return {position:p,velocity};
+  const drag=1-Math.exp(-10*dt),vy=velocity+((rise?4:dive?-3:-.72)-velocity)*drag;
+  // Check the swimmer's shoulders at their planned elevation before moving.
+  // Holding jump will surface, but not bob above the water unless there's a ledge.
+  const surfaceCap=world.waterSurface(x,y+1,z)!==null?Infinity:surface-.12;
+  const dy=rise?Math.max(0,Math.min(vy*dt,surfaceCap-p.y)):Math.min(0,vy*dt);
+  const swept=sweepHeight(world,p,dy,height);
+  const raised={...p,y:swept.y};
+  const flat=moveWild(world,raised,dx,dz,height);
+  const desired=Math.hypot(dx,dz);
+  const blocked=desired>.001&&Math.hypot(flat.x-p.x,flat.z-p.z)<desired*.8;
+  if(blocked&&!dive&&surfaceCap!==Infinity&&(rise||raised.y>=surface-.58)){
+    const room=sweepHeight(world,raised,1.16,height);
+    if(room.y-raised.y>.16){
+      const across=moveWild(world,{...raised,y:room.y},dx,dz,height);
+      if(Math.hypot(across.x-p.x,across.z-p.z)>Math.hypot(flat.x-p.x,flat.z-p.z)+.001){
+        const support=sweepHeight(world,across,-(across.y-raised.y+.022),height);
+        if(support.hit&&support.y>raised.y+.03&&support.y>=surface-.065){
+          return {position:{...across,y:support.y},velocity:0};
+        }
+      }
+    }
+  }
+  return {position:flat,velocity:swept.hit?0:vy};
+}

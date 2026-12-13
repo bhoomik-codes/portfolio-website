@@ -3,7 +3,7 @@ import { spots, type WorldId } from './data';
 import {createDefaultPlayerSkin, createFirstPersonArm, createPlayerRig, disposePlayerModel, loadPlayerSkin, playerSkinDataUrl, readPlayerSkin, type PlayerSkin, type SkinModel} from './playerSkin';
 import {createChunkWorld,isPlantBlock,isSolidBlock,WORLD_MIN_Y,WORLD_MAX_Y,type ChunkWorld,type BlockId} from './chunkWorld';
 import {streamWilds} from './chunkStream';
-import {crouchingHeight,moveWild,overlapsWild,recoverWild,standingHeight,sweepHeight} from './wildPhysics';
+import {crouchingHeight,moveSwimming,moveWild,overlapsWild,recoverWild,standingHeight,submergedAt,sweepHeight} from './wildPhysics';
 import {createWildDaylight} from './wildDaylight';
 import {createWildMobs} from './wildMobs';
 import {blockInfo,coreExtras,type BuildingBlock} from './creativePalette';
@@ -101,7 +101,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   mats['surface:grass']=new T.MeshLambertMaterial({map:pack});
   let scene=new T.Scene(), view:View='menu', active=false, selected=-1,last=0,raf=0,menuElapsed=0;
   let yaw=0,pitch=.035,x=0,z=1.8,feet=0,velocity=0,stride=0,attack=-1000,axis=[0,0],eyeY=1.67;
-  let swimming=false,baseFov=99,wTap=-Infinity,sprinting=false;
+  let swimming=false,waterClock=0,waterTool=false,baseFov=99,wTap=-Infinity,sprinting=false;
   let wildMobs:ReturnType<typeof createWildMobs>|null=null;
   let wildSky:ReturnType<typeof createWildDaylight>|null=null,dayClock=0,wildLabel='';
   let sun:T.DirectionalLight,ambient:T.HemisphereLight;
@@ -114,9 +114,9 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   const selectOutline=new T.LineSegments(outlineEdges,new T.LineBasicMaterial({color:'#181820',transparent:true,opacity:.84}));
   selectOutline.visible=false;
   const sightDirection=new T.Vector3();
-  const tintFog=new T.Color(),darkFog=new T.Color('#253044');
-  let fogLevel=0;
-  const diagnostics=(view:View)=>{r.domElement.dataset.realm=view;if(!stream){delete r.domElement.dataset.chunks;delete r.domElement.dataset.editedChunks;delete r.domElement.dataset.phase;delete r.domElement.dataset.mobs;delete r.domElement.dataset.biome}};
+  const tintFog=new T.Color(),darkFog=new T.Color('#253044'),waterFog=new T.Color('#245974');
+  let fogLevel=0,waterFogLevel=0;
+  const diagnostics=(view:View)=>{r.domElement.dataset.realm=view;if(!stream){delete r.domElement.dataset.chunks;delete r.domElement.dataset.editedChunks;delete r.domElement.dataset.phase;delete r.domElement.dataset.mobs;delete r.domElement.dataset.biome;delete r.domElement.dataset.water}};
 
   const sight=new T.PerspectiveCamera();
   const offset=new T.Vector3(),focus=new T.Vector3(),q=new T.Euler(0,0,0,'YXZ');
@@ -129,8 +129,8 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
   function compose(next:View){
     wildMobs?.dispose();wildMobs=null;wildSky?.dispose();wildSky=null;
-    stream?.dispose();stream=null;wild=null;cabin=null;selectOutline.visible=false;fogLevel=0;diagnostics(next);
-    wTap=-Infinity;sprinting=false;dayClock=0;if(wildLabel){wildLabel='';onWildLabel('');}
+    stream?.dispose();stream=null;wild=null;cabin=null;selectOutline.visible=false;fogLevel=waterFogLevel=0;diagnostics(next);
+    wTap=-Infinity;sprinting=false;dayClock=0;waterClock=0;if(wildLabel){wildLabel='';onWildLabel('');}
     if(swimming){swimming=false;onSwim(false)}
     scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
     transient.splice(0).forEach(m=>m.dispose());labels.splice(0).forEach(t=>t.dispose());
@@ -305,15 +305,6 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     return false;
   };
   const blocksBody=(x:number,z:number,y:number)=>clips(x,z,y);
-  const waterLevel=(x:number,y:number,z:number)=>{
-    if(!wild)return null;
-    const xx=Math.round(x),zz=Math.round(z);
-    let yy=Math.floor(y+.12);
-    if(wild.getBlock(xx,yy,zz)!==10&&wild.getBlock(xx,yy+1,zz)===10)yy++;
-    if(wild.getBlock(xx,yy,zz)!==10)return null;
-    while(yy<WORLD_MAX_Y&&wild.getBlock(xx,yy+1,zz)===10)yy++;
-    return yy+1;
-  };
   const canWalk=(bx:number,bz:number)=>{
     if(cabin){
       const {cx,cz,width,length}=cabin;
@@ -335,7 +326,8 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       camera.lookAt(1.8-Math.sin(heading)*18,2,5-Math.cos(heading)*18);
     }else{
       let moving=0;
-      let crouch=keys.has('shift');
+      const wet=!!wild&&submergedAt(wild,{x,y:feet,z});
+      let crouch=keys.has('shift')&&!wet;
       if(wild&&!crouch)crouch=overlapsWild(wild,{x,y:feet,z})&&!overlapsWild(wild,{x,y:feet,z},crouchingHeight);
       const height=crouch?crouchingHeight:standingHeight;
       const targetFov=keys.has('c')?Math.max(13,baseFov/4):baseFov;
@@ -346,17 +338,27 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
         let side=axis[0]+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
         let forward=-axis[1]+Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
         const norm=Math.max(1,Math.hypot(side,forward));side/=norm;forward/=norm;
-        const level=waterLevel(x,feet,z);
-        const wet=level!==null&&feet<level-.29;
         const running=sprinting&&forward>0&&!crouch&&(!wet);
-        r.domElement.dataset.gait=crouch?'crouch':running?'sprint':'walk';
-        const speed=(wet?2.35:crouch?1.9:running?6.7:4.35)*dt;
+        r.domElement.dataset.gait=wet?'swim':crouch?'crouch':running?'sprint':'walk';
+        const speed=(wet?(keys.has(' ')?3.2:2.65):crouch?1.9:running?6.7:4.35)*dt;
         let dx=(side*Math.cos(yaw)-forward*Math.sin(yaw))*speed,dz=(-side*Math.sin(yaw)-forward*Math.cos(yaw))*speed;
         if(wild){
           const safe=recoverWild(wild,{x,y:feet,z},height);
           if(safe.y!==feet||safe.x!==x||safe.z!==z)velocity=0;
           x=safe.x;z=safe.z;feet=safe.y;
-          const next=moveWild(wild,safe,dx,dz,height);dx=next.x-x;dz=next.z-z;x=next.x;z=next.z;
+          if(wet&&submergedAt(wild,safe)){
+            const next=moveSwimming(wild,safe,velocity,dx,dz,height,keys.has(' '),keys.has('shift')||keys.has('swimdown'),dt);
+            dx=next.position.x-x;dz=next.position.z-z;x=next.position.x;z=next.position.z;
+            feet=next.position.y;velocity=next.velocity;
+          }else{
+            const p=moveWild(wild,safe,dx,dz,height);
+            dx=p.x-x;dz=p.z-z;x=p.x;z=p.z;
+            const grounded=sweepHeight(wild,p,-.032,height);
+            if(grounded.hit&&velocity<=0){p.y=grounded.y;velocity=keys.has(' ')?6.15:0;}
+            else velocity-=14*dt;
+            const next=sweepHeight(wild,p,velocity*dt,height);
+            feet=next.y;if(next.hit)velocity=0;
+          }
         }else{
           if(!canWalk(x+dx,z))dx=0;
           if(dx){x+=dx;feet=Math.max(feet,groundedAt(x,z,feet+(cabin?.58:1.001)))}
@@ -365,22 +367,9 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
         }
         moving=Math.min(1,Math.hypot(dx,dz)/Math.max(speed,.0001));
         if(moving)stride+=dt*(wet?7:crouch?9:running?15:12);
-        const liquid=waterLevel(x,feet,z);
-        const inWater=liquid!==null&&feet<liquid-.28;
+        const inWater=!!wild&&submergedAt(wild,{x,y:feet,z});
         if(inWater!==swimming){swimming=inWater;onSwim(inWater)}
-        if(wild){
-          const p={x,y:feet,z};
-          if(inWater){
-            const desired=liquid-(keys.has(' ')? .52:1.29);
-            feet=sweepHeight(wild,p,T.MathUtils.damp(feet,desired,6,dt)-feet,height).y;velocity=0;
-          }else{
-            const grounded=sweepHeight(wild,p,-.032,height);
-            if(grounded.hit&&velocity<=0){p.y=grounded.y;velocity=keys.has(' ')?6.15:0;}
-            else velocity-=14*dt;
-            const next=sweepHeight(wild,p,velocity*dt,height);
-            feet=next.y;if(next.hit)velocity=0;
-          }
-        }else{
+        if(!wild){
           const g=groundedAt(x,z,feet+.025);
           if(feet<=g+.018&&velocity<=0){feet=g;velocity=keys.has(' ')?5.1:0;}
           const nextY=Math.max(g,feet+velocity*dt);
@@ -392,7 +381,11 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
         if(wild&&(eyeY>feet+height-.045||eyeY<feet+.45))eyeY=desiredEye;
       }
       if(wild&&stream){
-        stream.focus(x,z);stream.renderNext();
+        waterClock+=active?Math.min(elapsed,.25):0;
+        stream.focus(x,z);
+        if(waterClock>=.09){waterClock%=.09;wild.tickWater(stream.mark);}
+        stream.renderNext();
+        r.domElement.dataset.water=swimming?'swimming':'dry';
         r.domElement.dataset.chunks=String(stream.visible());r.domElement.dataset.editedChunks=String(wild.editedChunks());
         const below=wild.surfaceAt(Math.round(x),Math.round(z))-eyeY;
         fogLevel=T.MathUtils.damp(fogLevel,T.MathUtils.clamp((below-2)/7,0,1),6,dt);
@@ -406,7 +399,10 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
         r.domElement.dataset.biome=biome;
         const label=biome[0].toUpperCase()+biome.slice(1)+' · '+(sky?.phase??'Day');
         if(label!==wildLabel){wildLabel=label;onWildLabel(label);}
-        if(scene.fog instanceof T.Fog){scene.fog.color.copy(tintFog);scene.fog.near=24-fogLevel*17;scene.fog.far=42-fogLevel*15;}
+        const underwater=submergedAt(wild,{x,y:eyeY,z});
+        waterFogLevel=T.MathUtils.damp(waterFogLevel,underwater?1:0,10,dt);
+        tintFog.lerp(waterFog,waterFogLevel*.94);
+        if(scene.fog instanceof T.Fog){scene.fog.color.copy(tintFog);scene.fog.near=T.MathUtils.lerp(24-fogLevel*17,1.2,waterFogLevel);scene.fog.far=T.MathUtils.lerp(42-fogLevel*15,14,waterFogLevel);}
         if(scene.background instanceof T.Color)scene.background.copy(tintFog);
         if(feet<WORLD_MIN_Y-4){const p=wild.spawn;x=p.x;z=p.z;feet=p.y;velocity=0;}
       }
@@ -435,7 +431,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       camera.updateMatrixWorld();
       if(wild&&active&&mode!==2){
         sight.getWorldDirection(sightDirection);
-        const hit=wild.hitTest(sight.position,sightDirection,5.5);
+        const hit=wild.hitTest(sight.position,sightDirection,5.5,waterTool);
         selectOutline.visible=!!hit;
         if(hit)selectOutline.position.set(hit.hit.x,hit.hit.y+.5,hit.hit.z);
       }else selectOutline.visible=false;
@@ -481,15 +477,20 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   return {
     world(next:View,fov=99,seedValue='Wildermere',nextBuild?:SceneBuild){seed=seedValue;build=nextBuild??null;camera.fov=baseFov=fov;camera.updateProjectionMatrix();compose(next);aimed(-1);},
     perspective(next:PlayerView){mode=next;},
+    selectBlock(block:BuildingBlock|null){waterTool=!!block&&blockInfo(block).number===10;},
     editBlock(block:BuildingBlock|null){
       if(!active||view!=='wilds'||!wild||!stream||mode===2)return false;
-      sight.getWorldDirection(sightDirection);
-      const hit=wild.hitTest(sight.position,sightDirection,5.5);if(!hit)return false;
-      const p=block&&!isPlantBlock(hit.id)?hit.adjacent:hit.hit;
-      if(p.y<=WORLD_MIN_Y||p.y>=WORLD_MAX_Y)return false;
-      if(block&&isSolidBlock(wild.getBlock(p.x,p.y,p.z)))return false;
-      if(block&&Math.abs(x-p.x)<.722&&Math.abs(z-p.z)<.722&&feet<p.y+1&&feet+standingHeight>p.y)return false;
       const next=(block?blockInfo(block).number:0) as BlockId;
+      const bucket=waterTool||next===10;
+      sight.getWorldDirection(sightDirection);
+      const hit=wild.hitTest(sight.position,sightDirection,5.5,bucket);if(!hit)return false;
+      // Like a bucket, only source water can be picked up; normal tools ignore liquid.
+      if(!next&&bucket&&hit.id!==10)return false;
+      if(next===10&&hit.id===10)return false;
+      const p=next&&!isPlantBlock(hit.id)?hit.adjacent:hit.hit;
+      if(p.y<=WORLD_MIN_Y||p.y>=WORLD_MAX_Y)return false;
+      if(next&&isSolidBlock(wild.getBlock(p.x,p.y,p.z)))return false;
+      if(isSolidBlock(next)&&Math.abs(x-p.x)<.736&&Math.abs(z-p.z)<.736&&feet<p.y+1&&feet+standingHeight>p.y)return false;
       if(!wild.setBlock(p.x,p.y,p.z,next))return false;
       stream.mark(p.x,p.z);return true;
     },
@@ -513,6 +514,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       }catch{return false;}
     },
     rotatePortrait(dx:number){portraitYaw+=dx*.018;},
+    swimDown(down:boolean){if(down)keys.add('swimdown');else keys.delete('swimdown');},
     jump(down:boolean){if(down)keys.add(' ');else keys.delete(' ');},
 
     setMenuMotion(mode:MenuMotionMode){menuMotion=mode;},

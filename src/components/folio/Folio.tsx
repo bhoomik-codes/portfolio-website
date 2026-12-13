@@ -8,7 +8,8 @@ import type {Engine,MenuMotionMode,PlayerView,SceneBuild} from './engine';
 import type {SkinModel} from './playerSkin';
 import type {VenueBuild} from './venue';
 import {loadVenue,loadVenueUrl,openVenueFile,markerExhibits} from './venue';
-import {buildingBlocks,initialPalette,blockInfo,type BuildingBlock} from './creativePalette';
+import {initialPalette,blockInfo,type BuildingBlock} from './creativePalette';
+import {CreativeInventory,BucketIcon,buildDragType} from './CreativeInventory';
 import {atlasHeight,atlasWidth,blockPackUrl,textureLocations} from './blockPack';
 import './folio.css';
 
@@ -52,7 +53,6 @@ export default function Folio(){
  const [skinState,setSkinState]=useState(''),[skinBusy,setSkinBusy]=useState(false),[skinApplied,setSkinApplied]=useState(false);
  const [dressingBack,setDressingBack]=useState<Screen>('title'),[portraitOk,setPortraitOk]=useState(true);
  const [seed,setSeed]=useState('');
- const [creativeQuery,setCreativeQuery]=useState('');
  const [palette,setPalette]=useState<BuildingBlock[]>(initialPalette),[buildSlot,setBuildSlot]=useState(0);
  const firstSeed=useRef('');
  const creative=world==='wilds';
@@ -67,6 +67,7 @@ export default function Folio(){
  const [splash,setSplash]=useState(splashLines[0]),lastSplash=useRef('');
  const [menuMotion,setMenuMotion]=useState<MenuMotionMode>('system'),[systemReduced,setSystemReduced]=useState(false);
  const host=useRef<HTMLDivElement>(null),surface=useRef<HTMLDivElement>(null),engine=useRef<Engine|null>(null);
+ useEffect(()=>{engine.current?.selectBlock(creative?palette[buildSlot]:null);},[creative,palette,buildSlot,screen]);
  const resume=useRef<HTMLAnchorElement>(null),timer=useRef(0),messageTimer=useRef(0),swingTimer=useRef(0);
  const motion=useRef({pointer:-1,x:0,y:0}),stick=useRef<number>(-1);
  const status=useRef({screen,fov}),locked=useRef(false);
@@ -225,12 +226,22 @@ export default function Folio(){
    setOpened(index);setScreen('exhibit');
  }
  function punch(){
-   if(creative&&view!==2)engine.current?.editBlock(null);
+   if(creative&&view!==2){
+     const item=palette[buildSlot];
+     engine.current?.selectBlock(item);
+     if(engine.current?.editBlock(null)&&item==='wildWater')say('Water source scooped');
+   }
    engine.current?.swing();setSwing(true);window.clearTimeout(swingTimer.current);swingTimer.current=window.setTimeout(()=>setSwing(false),260);
    inspect(engine.current?.target()??-1,true);
  }
  function activateItem(index=selected){
-   if(creative){if(screen==='play'&&view!==2)engine.current?.editBlock(palette[buildSlot]);return;}
+   if(creative){
+     if(screen==='play'&&view!==2){
+       const item=palette[buildSlot];
+       if(engine.current?.editBlock(item)&&item==='wildWater')say('Water source placed');
+     }
+     return;
+   }
    setSelected(index);
    const item=items[index];
    if('world' in item){join(item.world);return}
@@ -289,12 +300,14 @@ export default function Folio(){
  }
  function stopJoy(e:PointerEvent<HTMLButtonElement>){if(e.pointerId===stick.current){stick.current=-1;engine.current?.move(0,0);e.currentTarget.style.setProperty('--jx','0px');e.currentTarget.style.setProperty('--jy','0px')}}
  const swatch=(id:BuildingBlock)=>{
+   if(id==='wildWater')return <BucketIcon/>;
    const b=blockInfo(id);
    const xy=textureLocations[b.texture],at=xy?{backgroundImage:`url(${blockPackUrl})`,backgroundSize:`${atlasWidth/16*100}% ${atlasHeight/16*100}%`,backgroundPosition:`${xy[0]/(atlasWidth-16)*100}% ${xy[1]/(atlasHeight-16)*100}%`}:{};
    return <i className="fg-block-swatch" style={{backgroundColor:'#8d8369',...at}} aria-hidden="true"/>;
  };
+ const assignBuild=(id:BuildingBlock,slot:number)=>setPalette(current=>current.map((item,i)=>i===slot?id:item));
  const hot=(inventory=false)=> <div className={'fg-hot'+(inventory?' is-inv':'')} aria-label="Nine-slot hotbar">{creative?palette.map((item,n)=>
-   <button key={n} type="button" title={blockInfo(item).name} aria-label={'Slot '+(n+1)+': '+blockInfo(item).name} aria-pressed={buildSlot===n} onClick={()=>setBuildSlot(n)}>{swatch(item)}{!inventory&&<small>{n+1}</small>}</button>
+   <button key={n} type="button" title={blockInfo(item).name} aria-label={'Slot '+(n+1)+': '+blockInfo(item).name} aria-pressed={buildSlot===n} onClick={()=>setBuildSlot(n)} onDragOver={inventory?e=>{if(e.dataTransfer.types.includes(buildDragType)){e.preventDefault();e.dataTransfer.dropEffect='copy'}}:undefined} onDrop={inventory?e=>{e.preventDefault();const id=e.dataTransfer.getData(buildDragType);if(id&&blockInfo(id).id===id){assignBuild(id,n);setBuildSlot(n)}}:undefined}>{swatch(item)}{!inventory&&<small>{n+1}</small>}</button>
  ) :items.map((i,n)=><button key={i.name} type="button" title={i.name} aria-label={i.name} aria-pressed={selected===n} onClick={()=>inventory?activateItem(n):setSelected(n)} onContextMenu={e=>{e.preventDefault();activateItem(n)}}><Icon name={i.icon}/>{!inventory&&<small>{n+1}</small>}</button>)}</div>;
  const chosen=worlds.find(w=>w.id===pick)!;const currentName=world==='studio'?makerName:worlds.find(w=>w.id===world)!.name;
  const displays=world==='studio'||studioExhibits.length>0?studioExhibits:spots[world];
@@ -346,7 +359,7 @@ export default function Folio(){
      {aim>=0&&displays[aim]&&<div className="fg-target"><strong>{displays[aim].title}</strong><span>Click to {displays[aim].href?'open repo':'inspect'} · R to read</span></div>}
      <div className="fg-touch">
       <button aria-label="Drag joystick to move" className="fg-stick" onPointerDown={e=>{if(stick.current!==-1)return;stick.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);joy(e)}} onPointerMove={joy} onPointerUp={stopJoy} onPointerCancel={stopJoy} onLostPointerCapture={stopJoy}><i/></button>
-      <div><button onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);engine.current?.jump(true)}} onPointerUp={()=>engine.current?.jump(false)} onLostPointerCapture={()=>engine.current?.jump(false)} onPointerCancel={()=>engine.current?.jump(false)}>Jump / Swim</button><button onClick={punch}>{creative?'Break':'Punch'}</button><button onClick={()=>activateItem()}>{creative?'Place':'Use'}</button></div>
+      <div><button onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);engine.current?.jump(true)}} onPointerUp={()=>engine.current?.jump(false)} onLostPointerCapture={()=>engine.current?.jump(false)} onPointerCancel={()=>engine.current?.jump(false)}>Jump / Swim</button>{creative&&swimming&&<button onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);engine.current?.swimDown(true)}} onPointerUp={()=>engine.current?.swimDown(false)} onPointerCancel={()=>engine.current?.swimDown(false)} onLostPointerCapture={()=>engine.current?.swimDown(false)}>Dive</button>}<button onClick={punch}>{creative?(palette[buildSlot]==='wildWater'?'Scoop':'Break'):'Punch'}</button><button onClick={()=>activateItem()}>{creative?(palette[buildSlot]==='wildWater'?'Pour':'Place'):'Use'}</button></div>
      </div>
      <div className="fg-hud">
        <span aria-live="polite" className="fg-itemname">{toast||(creative?blockInfo(palette[buildSlot]).name:items[selected].name)}</span>
@@ -362,13 +375,7 @@ export default function Folio(){
      {world==='studio'&&<Stone onClick={()=>setScreen('studio')}>Back to Creator Studio</Stone>}
      <Stone onClick={title}>Save &amp; Quit to Title</Stone>
    </section>}
-   {screen==='inventory'&&creative&&<section className="fg-invwrap fg-creative-inv" aria-label="Creative Inventory">
-     <div className="fg-inventory"><header><h2>Creative Inventory</h2><button type="button" aria-label="Close inventory" onClick={()=>setScreen('play')}>×</button></header>
-       <label className="fg-block-search">Assign a block to slot {buildSlot+1}<input type="search" value={creativeQuery} placeholder="Search blocks…" onChange={e=>setCreativeQuery(e.target.value)}/></label>
-       <div className="fg-build-blocks">{buildingBlocks.filter(block=>block.name.toLowerCase().includes(creativeQuery.trim().toLowerCase())).map(block=><button key={block.id} type="button" aria-label={'Assign '+block.name} title={block.name} onClick={()=>setPalette(current=>current.map((id,i)=>i===buildSlot?block.id:id))}>{swatch(block.id)}<span>{block.name}</span></button>)}</div>
-       {hot(true)}<small>Unlimited blocks. Edits last until you leave or reload this page.</small>
-     </div>
-   </section>}
+   {screen==='inventory'&&creative&&<CreativeInventory slot={buildSlot} selected={palette[buildSlot]} swatch={swatch} hotbar={hot(true)} assign={assignBuild} close={()=>setScreen('play')}/>}
    {screen==='inventory'&&!creative&&<section className="fg-invwrap" aria-label="Inventory">
      <div className="fg-recipe"><label>Search inventory<input placeholder="Search…" value={query} onChange={e=>setQuery(e.target.value)}/></label><div className="fg-recipes">{items.map((i,n)=>i.name.toLowerCase().includes(query.toLowerCase())&&<button key={i.name} type="button" title={i.name} aria-label={'Use '+i.name} onClick={()=>activateItem(n)}><Icon name={i.icon}/></button>)}</div></div>
      <div className="fg-inventory"><header><h2>Inventory</h2><button type="button" aria-label="Close inventory" onClick={()=>setScreen('play')}>×</button></header>
@@ -417,7 +424,7 @@ export default function Folio(){
        <li><a href="/portfolio-website/folio/CREDITS.txt" target="_blank" rel="noopener noreferrer">Full asset credits</a> · Licenses and pinned sources.</li>
      </ul><Stone onClick={()=>setScreen(returnTo)}>Back</Stone>
    </div></section>}
-   {screen==='guide'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>How to Play</h2><p>WASD moves. Click to capture the mouse, or drag the view to look around. Space jumps or swims. Hold Shift to crouch, double-tap and hold W to sprint, and hold C to zoom. Press F5 or V to switch camera views.</p><p>1–9 selects an item. Right-click or F uses it. Point at a display and click to open it, or press R to read it. E opens inventory and Esc pauses.</p><p>Wildermere Creative: click to break, right-click or F to place. E opens the block inventory. Your builds survive chunk unloading, not page reloads.</p><p>On a phone: drag the left joystick to move, swipe the scene to look, and tap Jump / Swim, Use or Punch. Tap the camera icon to switch view.</p><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
+   {screen==='guide'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>How to Play</h2><p>WASD moves. Click to capture the mouse, or drag the view to look around. Space jumps or swims. Hold Shift to crouch, double-tap and hold W to sprint, and hold C to zoom. Press F5 or V to switch camera views.</p><p>1–9 selects an item. Right-click or F uses it. Point at a display and click to open it, or press R to read it. E opens inventory and Esc pauses.</p><p>Wildermere Creative: click to break, right-click or F to place. E opens the block inventory. Choose a Water Bucket to pour with right-click or F and scoop a source with left-click. In water, hold Space to rise or Shift to dive. Your builds survive chunk unloading, not page reloads.</p><p>On a phone: drag the left joystick to move, swipe the scene to look, and tap Jump / Swim, Use or Punch. Tap the camera icon to switch view.</p><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
    {screen==='discoveries'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>Discoveries</h2><p>{visits.length} of {Object.values(spots).flat().length} displays found</p><ul>{worlds.flatMap(w=>spots[w.id].map((s,i)=>visits.includes(w.id+':'+i)?<li key={w.id+':'+i}>{s.title}</li>:null))}</ul><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
  </main>;
 }
