@@ -34,3 +34,6 @@ Home detail: grass-side tint composite and lantern UV crops derived from the sam
 
 Wildermere and Home foliage use opaque variants derived from the same Pixel Perfection Fidelity block textures, recolored where the pack relies on biome tinting. CC BY-SA 4.0.
 Wildermere animals: temperate chicken, pig and cow plus sheep and sheep wool from Pixel Perfection Fidelity R2.0-88.97, packaged into a compact atlas without altering pixels. CC BY-SA 4.0, same attribution and source above.
+
+Wildermere redstone and bedrock use additional block tiles and chest entity crops from the same
+Pixel Perfection Fidelity archive, cropped into the shared CC BY-SA 4.0 atlas.

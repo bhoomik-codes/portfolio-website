@@ -26,7 +26,7 @@ export function CreativeInventory({slot,selected,swatch,hotbar,assign,close}:{
   setQuery(text);setHover(null);
   if(scroll.current)scroll.current.scrollTop=0;
  }
- const note=tab==='redstone'?'Placeable blocks only. Circuits are not simulated.':tab==='utilities'?'Pour against a block. Left-click or tap Scoop to collect a source.':'Click a block or drag it to your hotbar.';
+ const note=tab==='redstone'?'Place on solid blocks. Use F or right-click; R rotates directional parts.':tab==='utilities'?'Pour against a block. Left-click or tap Scoop to collect a source.':'Click a block or drag it to your hotbar.';
  return <section className="fg-invwrap fg-creative-inv" role="dialog" aria-modal="true" aria-labelledby="fg-creative-heading">
   <div className="fg-creative-tabs" role="tablist" aria-label="Creative inventory categories">
    {creativeTabs.map((item,i)=><button type="button" role="tab" id={'fg-build-tab-'+item.id} key={item.id} ref={el=>{tabs.current[i]=el}} aria-label={item.title} title={item.title}

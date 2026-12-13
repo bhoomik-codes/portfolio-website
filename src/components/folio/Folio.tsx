@@ -10,10 +10,11 @@ import type {VenueBuild} from './venue';
 import {loadVenue,loadVenueUrl,openVenueFile,markerExhibits} from './venue';
 import {initialPalette,blockInfo,type BuildingBlock} from './creativePalette';
 import {CreativeInventory,BucketIcon,buildDragType} from './CreativeInventory';
+import {ContainerInventory,type ContainerView} from './ContainerInventory';
 import {atlasHeight,atlasWidth,blockPackUrl,textureLocations} from './blockPack';
 import './folio.css';
 
-type Screen='boot'|'title'|'worlds'|'social'|'terrain'|'play'|'pause'|'inventory'|'options'|'guide'|'exhibit'|'discoveries'|'info'|'dressing'|'studio';
+type Screen='boot'|'title'|'worlds'|'social'|'terrain'|'play'|'pause'|'inventory'|'options'|'guide'|'exhibit'|'discoveries'|'info'|'dressing'|'studio'|'container';
 type PlayWorld=WorldId|'studio';
 const viewNames=['First person','Third person · back','Third person · front'] as const;
 const curated=worlds.flatMap(w=>spots[w.id]);
@@ -48,7 +49,7 @@ export default function Folio(){
  const [selected,setSelected]=useState(0),[aim,setAim]=useState(-1),[opened,setOpened]=useState(-1);
  const [visits,setVisits]=useState<string[]>([]),[fov,setFov]=useState(99),[available,setAvailable]=useState(true),[query,setQuery]=useState('');
  const [swimming,setSwimming]=useState(false);
- const [wildLabel,setWildLabel]=useState('');
+ const [wildLabel,setWildLabel]=useState(''),[container,setContainer]=useState<ContainerView|null>(null);
  const [view,setView]=useState<PlayerView>(0),[skinModel,setSkinModel]=useState<SkinModel>('classic');
  const [skinState,setSkinState]=useState(''),[skinBusy,setSkinBusy]=useState(false),[skinApplied,setSkinApplied]=useState(false);
  const [dressingBack,setDressingBack]=useState<Screen>('title'),[portraitOk,setPortraitOk]=useState(true);
@@ -120,7 +121,7 @@ export default function Folio(){
    return()=>cancelAnimationFrame(frame);
  },[screen]);
  useEffect(()=>{
-   engine.current?.active(screen==='play');
+   engine.current?.active(screen==='play',screen==='container');
    if(screen==='play'){surface.current?.focus({preventScroll:true});}
    else{motion.current.pointer=-1;stick.current=-1;if(surface.current&&document.pointerLockElement===surface.current)document.exitPointerLock?.();}
  },[screen]);
@@ -137,6 +138,16 @@ export default function Folio(){
    const frame=requestAnimationFrame(()=>setPortraitOk(engine.current?.portrait(portrait.current)??false));
    return()=>{cancelAnimationFrame(frame);engine.current?.portrait(null);portraitDrag.current=null};
  },[screen,creative]);
+ useEffect(()=>{
+   if(screen!=='container'||!container)return;
+   const {x,y,z}=container;
+   const interval=window.setInterval(()=>{
+     const next=engine.current?.containerAt(x,y,z)??null;
+     if(!next){setContainer(null);setScreen('play');return;}
+     setContainer(current=>current?.revision===next.revision&&current.locked===next.locked?current:next);
+   },150);
+   return ()=>window.clearInterval(interval);
+ },[screen,container]);
  function perspective(){
    const next=((view+1)%3) as PlayerView;
    engine.current?.perspective(next);setView(next);say(viewNames[next]);
@@ -193,7 +204,7 @@ export default function Folio(){
        const text=seed.trim()||firstSeed.current||(firstSeed.current=String(crypto.getRandomValues(new Uint32Array(1))[0]));
        if(id==='wilds'&&!seed.trim())setSeed(text);
        setStudioExhibits(imported?.exhibits??[]);
-       frame.world(id,status.current.fov,text,imported);setScreen('play');say(id==='wilds'?'Creative · Break and place blocks':id==='studio'?'Target Blocks mark exhibits':'WASD to move · E for inventory');
+       frame.world(id,status.current.fov,text,imported);setScreen('play');say(id==='wilds'?(text.toLowerCase()==='redstone lab'?'Aim down at the lever and use it':'Creative · Break and place blocks'):id==='studio'?'Target Blocks mark exhibits':'WASD to move · E for inventory');
      }catch(error){
        if(seq!==worldLoad.current)return;
        setWorldError(error instanceof Error?error.message:'This room could not load.');setScreen('worlds');
@@ -234,11 +245,15 @@ export default function Folio(){
    engine.current?.swing();setSwing(true);window.clearTimeout(swingTimer.current);swingTimer.current=window.setTimeout(()=>setSwing(false),260);
    inspect(engine.current?.target()??-1,true);
  }
+ function circuitAction(rotate=false){const label=engine.current?.circuitUse(rotate);if(!label)return false;say(label);return true;}
  function activateItem(index=selected){
    if(creative){
      if(screen==='play'&&view!==2){
        const item=palette[buildSlot];
-       if(engine.current?.editBlock(item)&&item==='wildWater')say('Water source placed');
+       const opened=engine.current?.openContainer();
+       if(opened){setContainer(opened);setScreen('container');return;}
+       if(circuitAction())return;
+       if(engine.current?.editBlock(item)){if(item==='wildWater')say('Water source placed');else if(item==='red:chest'||item==='red:hopper')say(blockInfo(item).name+' placed');}
      }
      return;
    }
@@ -255,6 +270,7 @@ export default function Folio(){
  function escape(){
    if(screen==='terrain'){title();return}
    if(screen==='play'){setScreen('pause');return}
+   if(screen==='container'){setContainer(null);setScreen('play');return}
    if(screen==='pause'||screen==='inventory'||screen==='exhibit'){setScreen('play');return}
    if(screen==='options'||screen==='guide'||screen==='discoveries'||screen==='info'){setScreen(returnTo);return}
    if(screen==='social'){setScreen(socialBack);return}
@@ -273,7 +289,7 @@ export default function Folio(){
      if(k==='f5'||k==='v'){e.preventDefault();if(!e.repeat)perspective();return}
      if(k==='e'){e.preventDefault();if(!e.repeat)setScreen('inventory');return}
      if(k==='f'){e.preventDefault();if(!e.repeat)activateItem();return}
-     if(k==='r'){e.preventDefault();if(!e.repeat)inspect(engine.current?.target()??-1);return}
+     if(k==='r'){e.preventDefault();if(!e.repeat){if(creative)circuitAction(true);else inspect(engine.current?.target()??-1);}return}
      if(/^[1-9]$/.test(k)){e.preventDefault();(creative?setBuildSlot:setSelected)(Number(k)-1);return}
      if('wasd'.includes(k)||k.startsWith('arrow')||k===' '||k==='shift'||k==='c'){e.preventDefault();engine.current?.key(k,true);}
    }
@@ -312,7 +328,7 @@ export default function Folio(){
  const chosen=worlds.find(w=>w.id===pick)!;const currentName=world==='studio'?makerName:worlds.find(w=>w.id===world)!.name;
  const displays=world==='studio'||studioExhibits.length>0?studioExhibits:spots[world];
  const avatarPanel=(className:string)=><div ref={portrait} className={className} aria-label="3D player model. Drag to rotate." onPointerDown={e=>{portraitDrag.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(portraitDrag.current===null)return;engine.current?.rotatePortrait(e.clientX-portraitDrag.current);portraitDrag.current=e.clientX}} onLostPointerCapture={()=>{portraitDrag.current=null}} onPointerUp={()=>{portraitDrag.current=null}}>{!portraitOk&&<Player/>}</div>;
- const panel=['pause','inventory','exhibit'].includes(screen);
+ const panel=['pause','inventory','exhibit','container'].includes(screen);
  const shown=opened>=0?displays[opened]:null;
  return <main className="folio-game" data-screen={screen} data-scene={world} data-menu-motion={menuMotion} data-perspective={view}>
    <a ref={resume} href={publicResume} download hidden>Download résumé</a>
@@ -339,7 +355,7 @@ export default function Folio(){
      </button>)}</div>
      {!available&&<p>3D unavailable. <a href={HREF}>View portfolio instead</a>.</p>}
      {worldError&&<p role="alert">{worldError}</p>}
-     {pick==='wilds'&&<div className="fg-seed"><label>World Seed<input value={seed} maxLength={64} onChange={e=>setSeed(e.target.value)} placeholder="Random if blank"/></label><Stone onClick={()=>setSeed(String(crypto.getRandomValues(new Uint32Array(1))[0]))}>Randomize</Stone></div>}
+     {pick==='wilds'&&<div className="fg-seed"><label>World Seed<input value={seed} maxLength={64} onChange={e=>setSeed(e.target.value)} placeholder="Random if blank"/></label><Stone onClick={()=>setSeed(String(crypto.getRandomValues(new Uint32Array(1))[0]))}>Randomize</Stone><Stone onClick={()=>setSeed('Redstone Lab')}>Redstone demo seed</Stone></div>}
      <div className="fg-row"><Stone disabled={!available} onClick={()=>join(chosen.id)}>Play Selected World</Stone><Stone onClick={title}>Back</Stone></div>
      <Stone disabled={!available} onClick={()=>setScreen('studio')}>Creator Studio</Stone>
    </div>}
@@ -359,7 +375,7 @@ export default function Folio(){
      {aim>=0&&displays[aim]&&<div className="fg-target"><strong>{displays[aim].title}</strong><span>Click to {displays[aim].href?'open repo':'inspect'} · R to read</span></div>}
      <div className="fg-touch">
       <button aria-label="Drag joystick to move" className="fg-stick" onPointerDown={e=>{if(stick.current!==-1)return;stick.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);joy(e)}} onPointerMove={joy} onPointerUp={stopJoy} onPointerCancel={stopJoy} onLostPointerCapture={stopJoy}><i/></button>
-      <div><button onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);engine.current?.jump(true)}} onPointerUp={()=>engine.current?.jump(false)} onLostPointerCapture={()=>engine.current?.jump(false)} onPointerCancel={()=>engine.current?.jump(false)}>Jump / Swim</button>{creative&&swimming&&<button onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);engine.current?.swimDown(true)}} onPointerUp={()=>engine.current?.swimDown(false)} onPointerCancel={()=>engine.current?.swimDown(false)} onLostPointerCapture={()=>engine.current?.swimDown(false)}>Dive</button>}<button onClick={punch}>{creative?(palette[buildSlot]==='wildWater'?'Scoop':'Break'):'Punch'}</button><button onClick={()=>activateItem()}>{creative?(palette[buildSlot]==='wildWater'?'Pour':'Place'):'Use'}</button></div>
+      <div><button onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);engine.current?.jump(true)}} onPointerUp={()=>engine.current?.jump(false)} onLostPointerCapture={()=>engine.current?.jump(false)} onPointerCancel={()=>engine.current?.jump(false)}>Jump / Swim</button>{creative&&swimming&&<button onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);engine.current?.swimDown(true)}} onPointerUp={()=>engine.current?.swimDown(false)} onPointerCancel={()=>engine.current?.swimDown(false)} onLostPointerCapture={()=>engine.current?.swimDown(false)}>Dive</button>}<button onClick={punch}>{creative?(palette[buildSlot]==='wildWater'?'Scoop':'Break'):'Punch'}</button><button onClick={()=>activateItem()}>{creative?(palette[buildSlot]==='wildWater'?'Pour':'Place / Use'):'Use'}</button></div>
      </div>
      <div className="fg-hud">
        <span aria-live="polite" className="fg-itemname">{toast||(creative?blockInfo(palette[buildSlot]).name:items[selected].name)}</span>
@@ -375,6 +391,9 @@ export default function Folio(){
      {world==='studio'&&<Stone onClick={()=>setScreen('studio')}>Back to Creator Studio</Stone>}
      <Stone onClick={title}>Save &amp; Quit to Title</Stone>
    </section>}
+   {screen==='container'&&container&&<ContainerInventory data={container} hotbar={hot(true)} selected={palette[buildSlot]} swatch={swatch}
+    adjust={(slot,item,delta)=>setContainer(engine.current?.adjustContainer(container,slot,item,delta)??container)}
+    close={()=>{setContainer(null);setScreen('play');}}/>}
    {screen==='inventory'&&creative&&<CreativeInventory slot={buildSlot} selected={palette[buildSlot]} swatch={swatch} hotbar={hot(true)} assign={assignBuild} close={()=>setScreen('play')}/>}
    {screen==='inventory'&&!creative&&<section className="fg-invwrap" aria-label="Inventory">
      <div className="fg-recipe"><label>Search inventory<input placeholder="Search…" value={query} onChange={e=>setQuery(e.target.value)}/></label><div className="fg-recipes">{items.map((i,n)=>i.name.toLowerCase().includes(query.toLowerCase())&&<button key={i.name} type="button" title={i.name} aria-label={'Use '+i.name} onClick={()=>activateItem(n)}><Icon name={i.icon}/></button>)}</div></div>
@@ -424,7 +443,7 @@ export default function Folio(){
        <li><a href="/portfolio-website/folio/CREDITS.txt" target="_blank" rel="noopener noreferrer">Full asset credits</a> · Licenses and pinned sources.</li>
      </ul><Stone onClick={()=>setScreen(returnTo)}>Back</Stone>
    </div></section>}
-   {screen==='guide'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>How to Play</h2><p>WASD moves. Click to capture the mouse, or drag the view to look around. Space jumps or swims. Hold Shift to crouch, double-tap and hold W to sprint, and hold C to zoom. Press F5 or V to switch camera views.</p><p>1–9 selects an item. Right-click or F uses it. Point at a display and click to open it, or press R to read it. E opens inventory and Esc pauses.</p><p>Wildermere Creative: click to break, right-click or F to place. E opens the block inventory. Choose a Water Bucket to pour with right-click or F and scoop a source with left-click. In water, hold Space to rise or Shift to dive. Your builds survive chunk unloading, not page reloads.</p><p>On a phone: drag the left joystick to move, swipe the scene to look, and tap Jump / Swim, Use or Punch. Tap the camera icon to switch view.</p><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
+   {screen==='guide'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>How to Play</h2><p>WASD moves. Click to capture the mouse, or drag the view to look around. Space jumps or swims. Hold Shift to crouch, double-tap and hold W to sprint, and hold C to zoom. Press F5 or V to switch camera views.</p><p>1–9 selects an item. Right-click or F uses it. Point at a display and click to open it, or press R to read it. E opens inventory and Esc pauses.</p><p>Wildermere Creative: click to break, right-click or F to place. E opens the block inventory. Choose a Water Bucket to pour with right-click or F and scoop a source with left-click. In water, hold Space to rise or Shift to dive. Your builds survive chunk unloading, not page reloads.</p><p>Redstone: right-click or F flips a lever, presses a button, adjusts a repeater, or changes comparator mode. Shift + right-click places against components; R rotates directional parts. Open a chest or hopper with F, then add hotbar items to test transfer and comparator output. In Wildermere, enter the seed Redstone Lab to try a prebuilt lever and lamp.</p><p>On a phone: drag the left joystick to move, swipe the scene to look, and tap Jump / Swim, Use or Punch. Tap the camera icon to switch view.</p><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
    {screen==='discoveries'&&<section className="fg-menu"><div className="fg-pause fg-exhibit"><h2>Discoveries</h2><p>{visits.length} of {Object.values(spots).flat().length} displays found</p><ul>{worlds.flatMap(w=>spots[w.id].map((s,i)=>visits.includes(w.id+':'+i)?<li key={w.id+':'+i}>{s.title}</li>:null))}</ul><Stone onClick={()=>setScreen(returnTo)}>Back</Stone></div></section>}
  </main>;
 }

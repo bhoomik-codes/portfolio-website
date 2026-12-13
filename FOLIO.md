@@ -77,3 +77,37 @@ the source drains it unless another source is feeding it. The browser game
 does not implement waterlogging or infinite-source formation.
 Run `node scripts/check-wildermere-swim.mjs` and
 `node scripts/check-wildermere-fluid.mjs` for regression coverage.
+
+### Wildermere Redstone and height
+Select **Redstone demo seed** in the Wildermere world picker. Aim down at
+the lever in front of spawn and use right-click, F, or the touch use button.
+The lever powers a line of dust and lights the lamp. The Creative Redstone
+tab contains real simulated components, not decorative copies: Redstone
+Dust (15 signal levels), Block, Lever, Stone Button, Stone Pressure Plate,
+Redstone Torch, Repeater, Comparator, Observer, Redstone Lamp, Copper Bulb,
+Piston, Sticky Piston, Iron Door, Iron Trapdoor, Daylight Detector and Note
+Block. Right-click/F changes settings or triggers a device, Shift + click
+places against devices, and R rotates directional parts. Footplates sense
+the player. Pistons push up to 12 eligible blocks; sticky pistons can pull
+one back. Circuits and world edits last for the open session only.
+
+This is a Java-style circuit sandbox, not a complete Minecraft simulator.
+It does not reproduce quasi-connectivity, every update-order edge case,
+wall-mounted torches, item-container comparators, or dispenser/hopper
+automation. Doors and mechanical parts use simplified browser collision.
+
+Wildermere can build from the solid base at Y=-64 to the highest usable block
+at Y=319. Seeded bedrock thins out from -63 through -60, and cannot be broken
+or placed. High builds use sparse storage. See
+[Mojang's Java Overworld height notes](https://www.minecraft.net/en-us/article/caves---cliffs--part-ii-out-today-java).
+
+Chest and hopper inventories use 27 and 5 real slots. Open a container with
+right-click/F, then pick a hotbar item and fill a slot. Hoppers pull from a
+container above and push into their outlet every four redstone ticks; power
+locks a hopper. Comparators read fill ratio. For a side outlet, crouch and
+place the hopper against a chest's side; for down, place on top. Honey and
+slime carry attached blocks but not each other, and obsidian anchors can't
+be pushed. A bell rings on use or rising power. Powered TNT flashes, then
+changes only the generated sandbox, can chain-prime other TNT, and respects
+bedrock and obsidian. Double chests, item entities, and every vanilla
+component are not implemented.

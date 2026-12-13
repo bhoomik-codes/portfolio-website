@@ -1,12 +1,16 @@
 import * as T from 'three';
 import { spots, type WorldId } from './data';
 import {createDefaultPlayerSkin, createFirstPersonArm, createPlayerRig, disposePlayerModel, loadPlayerSkin, playerSkinDataUrl, readPlayerSkin, type PlayerSkin, type SkinModel} from './playerSkin';
-import {createChunkWorld,isPlantBlock,isSolidBlock,WORLD_MIN_Y,WORLD_MAX_Y,type ChunkWorld,type BlockId} from './chunkWorld';
+import {createChunkWorld,BEDROCK_ID,isPlantBlock,isSolidBlock,WORLD_MIN_Y,WORLD_MAX_Y,type ChunkWorld,type BlockId} from './chunkWorld';
 import {streamWilds} from './chunkStream';
 import {crouchingHeight,moveSwimming,moveWild,overlapsWild,recoverWild,standingHeight,submergedAt,sweepHeight} from './wildPhysics';
 import {createWildDaylight} from './wildDaylight';
 import {createWildMobs} from './wildMobs';
-import {blockInfo,coreExtras,type BuildingBlock} from './creativePalette';
+import {createRedstoneWorld,redstoneDemoSeed} from './redstoneWorld';
+import {createRedstoneView} from './redstoneView';
+import {redstoneKind,type RedFacing} from './redstone';
+import type {ContainerView} from './ContainerInventory';
+import {adhesiveBlock,blockInfo,coreExtras,type BuildingBlock} from './creativePalette';
 import type {VenueBuild} from './venue';
 import {cabinScene} from './homeBuild';
 import {atlasHeight,atlasWidth,blockPackUrl,terrainTiles,textureLocations} from './blockPack';
@@ -99,7 +103,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   }
   grassUv.needsUpdate=true;grassGeo.clearGroups();
   mats['surface:grass']=new T.MeshLambertMaterial({map:pack});
-  let scene=new T.Scene(), view:View='menu', active=false, selected=-1,last=0,raf=0,menuElapsed=0;
+  let scene=new T.Scene(), view:View='menu', active=false,automationLive=false, selected=-1,last=0,raf=0,menuElapsed=0;
   let yaw=0,pitch=.035,x=0,z=1.8,feet=0,velocity=0,stride=0,attack=-1000,axis=[0,0],eyeY=1.67;
   let swimming=false,waterClock=0,waterTool=false,baseFov=99,wTap=-Infinity,sprinting=false;
   let wildMobs:ReturnType<typeof createWildMobs>|null=null;
@@ -107,7 +111,36 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   let sun:T.DirectionalLight,ambient:T.HemisphereLight;
   const dayAnchor=new T.Vector3();
   let mode:PlayerView=0, seed='Wildermere', build:SceneBuild|null=null;
-  const wildSaves=new Map<string,ChunkWorld>();
+  type Circuit=ReturnType<typeof createRedstoneWorld>;
+  const wildSaves=new Map<string,{world:ChunkWorld;circuit:Circuit}>();
+  let circuit:Circuit|null=null,redView:ReturnType<typeof createRedstoneView>|null=null,redClock=0,redRevision=-1;
+  const aimRay=new T.Vector3();
+  let audio:AudioContext|null=null,daylightPower=15,wasBell=false;
+  function enableNotes(){
+    if(typeof AudioContext==='undefined')return;
+    try{audio??=new AudioContext();if(audio.state==='suspended')void audio.resume().catch(()=>{});}catch{}
+  }
+  function playCircuitNote(note:number,nx:number,ny:number,nz:number,bell=false){
+    if(!audio||audio.state!=='running')return;
+    const distance=Math.hypot(nx-x,ny-feet,nz-z);
+    if(distance>24)return;
+    const oscillator=audio.createOscillator(),gain=audio.createGain(),start=audio.currentTime;
+    oscillator.type=bell?'sine':'triangle';oscillator.frequency.value=185*2**(note/12);
+    gain.gain.setValueAtTime(.19*(1-distance/25),start);
+    gain.gain.exponentialRampToValueAtTime(.0001,start+(bell?.72:.22));
+    oscillator.connect(gain);gain.connect(audio.destination);
+    oscillator.start(start);oscillator.stop(start+(bell?.75:.24));
+    oscillator.onended=()=>{oscillator.disconnect();gain.disconnect()};
+  }
+  function pointerFacing():RedFacing{
+    sight.getWorldDirection(aimRay);
+    return Math.abs(aimRay.x)>Math.abs(aimRay.z)?aimRay.x<0?'west':'east':aimRay.z<0?'north':'south';
+  }
+  function reach(includeWater=false){
+    if(!wild||!active||mode===2)return null;
+    sight.getWorldDirection(sightDirection);
+    return wild.hitTest(sight.position,sightDirection,5.5,includeWater);
+  }
   const wildMaterials:Record<string,T.Material>={};
   let wild:ChunkWorld|null=null,stream:ReturnType<typeof streamWilds>|null=null;
   const outlineBox=new T.BoxGeometry(1.008,1.008,1.008),outlineEdges=new T.EdgesGeometry(outlineBox);outlineBox.dispose();
@@ -116,7 +149,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   const sightDirection=new T.Vector3();
   const tintFog=new T.Color(),darkFog=new T.Color('#253044'),waterFog=new T.Color('#245974');
   let fogLevel=0,waterFogLevel=0;
-  const diagnostics=(view:View)=>{r.domElement.dataset.realm=view;if(!stream){delete r.domElement.dataset.chunks;delete r.domElement.dataset.editedChunks;delete r.domElement.dataset.phase;delete r.domElement.dataset.mobs;delete r.domElement.dataset.biome;delete r.domElement.dataset.water}};
+  const diagnostics=(view:View)=>{r.domElement.dataset.realm=view;if(!stream){delete r.domElement.dataset.chunks;delete r.domElement.dataset.editedChunks;delete r.domElement.dataset.phase;delete r.domElement.dataset.mobs;delete r.domElement.dataset.biome;delete r.domElement.dataset.water;delete r.domElement.dataset.redLit;delete r.domElement.dataset.redSignal;delete r.domElement.dataset.height}};
 
   const sight=new T.PerspectiveCamera();
   const offset=new T.Vector3(),focus=new T.Vector3(),q=new T.Euler(0,0,0,'YXZ');
@@ -128,6 +161,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
   let menuMotion:MenuMotionMode='system';
   const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
   function compose(next:View){
+    redView?.dispose();redView=null;circuit=null;redClock=0;redRevision=-1;daylightPower=15;wasBell=false;
     wildMobs?.dispose();wildMobs=null;wildSky?.dispose();wildSky=null;
     stream?.dispose();stream=null;wild=null;cabin=null;selectOutline.visible=false;fogLevel=waterFogLevel=0;diagnostics(next);
     wTap=-Infinity;sprinting=false;dayClock=0;waterClock=0;if(wildLabel){wildLabel='';onWildLabel('');}
@@ -166,15 +200,21 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       }
     }else if(next==='wilds'){
       let save=wildSaves.get(seed);
-      if(!save){save=createChunkWorld(seed,coreExtras);wildSaves.set(seed,save);}
-      wild=save;
+      if(!save){
+        const world=createChunkWorld(seed,coreExtras);
+        const simulation=createRedstoneWorld(world,(x,z)=>{if(wild===world)stream?.mark(x,z);},n=>playCircuitNote(n.note,n.x,n.y,n.z),n=>{playCircuitNote(13,n.x,n.y,n.z,true);playCircuitNote(25,n.x,n.y,n.z,true);});
+        save={world,circuit:simulation};wildSaves.set(seed,save);
+        if(seed.toLowerCase()===redstoneDemoSeed.toLowerCase())simulation.demo();
+      }
+      wild=save.world;circuit=save.circuit;
+      redView=createRedstoneView(pack);scene.add(redView.group);
       if(!Object.keys(wildMaterials).length){
         for(const [k,v] of Object.entries(terrainTiles))wildMaterials[k]=materialFor('pack:'+v);
         wildMaterials['world:atlas']=mats['world:atlas']=new T.MeshLambertMaterial({map:pack,vertexColors:true});
         wildMaterials['world:plants']=mats['world:plants']=new T.MeshLambertMaterial({map:pack,vertexColors:true,alphaTest:.42,side:T.DoubleSide});
         const water=packMat('wildWater',terrainTiles.wildWater);
         wildMaterials.wildWater=water;
-        for(const b of coreExtras)wildMaterials[b.material]=materialFor(b.material);
+        for(const b of coreExtras)if(!b.material.startsWith('red:'))wildMaterials[b.material]=materialFor(b.material);
       }
       stream=streamWilds(wild,wildMaterials,motionPreference.matches&&innerWidth<650||matchMedia('(pointer:coarse)').matches?2:3);
       x=wild.spawn.x;z=wild.spawn.z;feet=wild.spawn.y;eyeY=feet+1.67;
@@ -340,7 +380,8 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
         const norm=Math.max(1,Math.hypot(side,forward));side/=norm;forward/=norm;
         const running=sprinting&&forward>0&&!crouch&&(!wet);
         r.domElement.dataset.gait=wet?'swim':crouch?'crouch':running?'sprint':'walk';
-        const speed=(wet?(keys.has(' ')?3.2:2.65):crouch?1.9:running?6.7:4.35)*dt;
+        const groundAdhesive=wild?adhesiveBlock(wild.getBlock(Math.round(x),Math.floor(feet-.025),Math.round(z))):null;
+        const speed=(wet?(keys.has(' ')?3.2:2.65):crouch?1.9:running?6.7:4.35)*dt*(groundAdhesive==='honey'?.42:1);
         let dx=(side*Math.cos(yaw)-forward*Math.sin(yaw))*speed,dz=(-side*Math.sin(yaw)-forward*Math.cos(yaw))*speed;
         if(wild){
           const safe=recoverWild(wild,{x,y:feet,z},height);
@@ -354,10 +395,18 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
             const p=moveWild(wild,safe,dx,dz,height);
             dx=p.x-x;dz=p.z-z;x=p.x;z=p.z;
             const grounded=sweepHeight(wild,p,-.032,height);
-            if(grounded.hit&&velocity<=0){p.y=grounded.y;velocity=keys.has(' ')?6.15:0;}
+            if(grounded.hit&&velocity<=0){p.y=grounded.y;velocity=keys.has(' ')?(groundAdhesive==='honey'?3.2:6.15):0;}
             else velocity-=14*dt;
+            if(velocity<-.9&&!grounded.hit){
+              const y=Math.floor(feet+.1);
+              if([[.29,0],[-.29,0],[0,.29],[0,-.29]].some(([dx,dz])=>adhesiveBlock(wild!.getBlock(Math.round(x+dx),y,Math.round(z+dz)))==='honey'))velocity=-.9;
+            }
             const next=sweepHeight(wild,p,velocity*dt,height);
-            feet=next.y;if(next.hit)velocity=0;
+            feet=next.y;
+            if(next.hit){
+              const land=adhesiveBlock(wild.getBlock(Math.round(x),Math.floor(feet-.02),Math.round(z)));
+              velocity=land==='slime'&&!crouch&&velocity<-2?Math.min(9,-velocity*.82):0;
+            }
           }
         }else{
           if(!canWalk(x+dx,z))dx=0;
@@ -383,7 +432,25 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       if(wild&&stream){
         waterClock+=active?Math.min(elapsed,.25):0;
         stream.focus(x,z);
-        if(waterClock>=.09){waterClock%=.09;wild.tickWater(stream.mark);}
+        if(waterClock>=.09){
+          waterClock%=.09;
+          const flooded=new Set<string>();
+          wild.tickWater((wx,wz)=>{stream?.mark(wx,wz);flooded.add(wx+','+wz);});
+          circuit?.washColumns(flooded);
+        }
+        if((active||automationLive)&&circuit){
+          redClock+=Math.min(elapsed,.25);
+          if(redClock>=.1){redClock%=.1;circuit.tick({x,y:feet,z},daylightPower);}
+          if(redRevision!==circuit.revision()){
+            redRevision=circuit.revision();redView?.dirty();
+            let lit=0;for(const n of circuit.sim.nodes())if(n.kind==='lamp'&&n.active)lit++;
+            r.domElement.dataset.redLit=String(lit);
+          }
+          const ringing=circuit.bellAnimation(time);
+          if(ringing||wasBell)redView?.dirty();
+          wasBell=ringing;redView?.sync(circuit.sim,x,z,circuit.isShownOn,n=>circuit?.bellAngle(n,time)??0,n=>circuit?.containers.at(n.x,n.y,n.z)?.facing==='down');
+        }
+        r.domElement.dataset.height=String(Math.floor(feet));
         stream.renderNext();
         r.domElement.dataset.water=swimming?'swimming':'dry';
         r.domElement.dataset.chunks=String(stream.visible());r.domElement.dataset.editedChunks=String(wild.editedChunks());
@@ -391,7 +458,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
         fogLevel=T.MathUtils.damp(fogLevel,T.MathUtils.clamp((below-2)/7,0,1),6,dt);
         if(active)dayClock+=Math.min(.25,elapsed);
         const sky=wildSky?.update(dayClock,dayAnchor.set(x,eyeY,z),sun,ambient);
-        if(sky)r.domElement.dataset.phase=sky.phase;
+        if(sky){r.domElement.dataset.phase=sky.phase;daylightPower=Math.round(sky.daylight*15);}
         tintFog.copy(sky?.sky??darkFog).lerp(darkFog,fogLevel*.9);
         if(active)wildMobs?.update(dt,x,z,feet);
         if(wildMobs)r.domElement.dataset.mobs=wildMobs.species().join(',');
@@ -432,6 +499,8 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       if(wild&&active&&mode!==2){
         sight.getWorldDirection(sightDirection);
         const hit=wild.hitTest(sight.position,sightDirection,5.5,waterTool);
+        const pointed=hit&&circuit?.sim.at(hit.hit.x,hit.hit.y,hit.hit.z);
+        if(pointed)r.domElement.dataset.redSignal=String(pointed.power);else delete r.domElement.dataset.redSignal;
         selectOutline.visible=!!hit;
         if(hit)selectOutline.position.set(hit.hit.x,hit.hit.y+.5,hit.hit.z);
       }else selectOutline.visible=false;
@@ -473,10 +542,46 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       replaceSkin(result);return saved.model;
     }catch{return null;}
   }
+  function containerAt(x:number,y:number,z:number):ContainerView|null{
+    const bag=circuit?.containers,entry=bag?.at(x,y,z);
+    if(!bag||!entry)return null;
+    return {kind:entry.kind,facing:entry.facing,slots:entry.slots.slice(),x,y,z,signal:bag.signalAt(x,y,z),locked:entry.locked,revision:bag.revision()};
+  }
   raf=requestAnimationFrame(draw);
   return {
     world(next:View,fov=99,seedValue='Wildermere',nextBuild?:SceneBuild){seed=seedValue;build=nextBuild??null;camera.fov=baseFov=fov;camera.updateProjectionMatrix();compose(next);aimed(-1);},
     perspective(next:PlayerView){mode=next;},
+    circuitUse(rotate=false){
+      if(!circuit||keys.has('shift')&&!rotate)return null;
+      const hit=reach();if(!hit)return null;
+      const p=hit.hit,n=circuit.sim.at(p.x,p.y,p.z);
+      if(n&&!rotate)enableNotes();
+      if(!n||!(rotate?circuit.sim.rotate(p.x,p.y,p.z):circuit.use(p)))return null;
+      if(rotate)return 'Facing '+n.facing;
+      if(n.kind==='lever')return n.active?'Lever on':'Lever off';
+      if(n.kind==='repeater')return 'Repeater: '+n.delay+' tick'+(n.delay===1?'':'s');
+      if(n.kind==='bell')return 'Bell rung';
+      if(n.kind==='note')return 'Note: '+n.note;
+      if(n.kind==='daylight')return n.subtract?'Daylight detector: inverted':'Daylight detector: normal';
+      if(n.kind==='comparator')return n.subtract?'Comparator: subtract':'Comparator: compare';
+      return 'Button pressed';
+    },
+    openContainer(){
+      if(!circuit||keys.has('shift'))return null;
+      const hit=reach();if(!hit)return null;
+      const p=hit.hit,bag=containerAt(p.x,p.y,p.z);
+      if(bag?.kind==='chest'&&wild){
+        const above=wild.getBlock(p.x,p.y+1,p.z);
+        if(above!==304&&isSolidBlock(above))return null;
+      }
+      return bag;
+    },
+    containerAt,
+    adjustContainer(container:{x:number;y:number;z:number},slot:number,item:BuildingBlock,delta:number){
+      if(!circuit||blockInfo(item).id!==item)return null;
+      circuit.containers.adjust(container.x,container.y,container.z,slot,item,delta);
+      return containerAt(container.x,container.y,container.z);
+    },
     selectBlock(block:BuildingBlock|null){waterTool=!!block&&blockInfo(block).number===10;},
     editBlock(block:BuildingBlock|null){
       if(!active||view!=='wilds'||!wild||!stream||mode===2)return false;
@@ -488,11 +593,22 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       if(!next&&bucket&&hit.id!==10)return false;
       if(next===10&&hit.id===10)return false;
       const p=next&&!isPlantBlock(hit.id)?hit.adjacent:hit.hit;
-      if(p.y<=WORLD_MIN_Y||p.y>=WORLD_MAX_Y)return false;
-      if(next&&isSolidBlock(wild.getBlock(p.x,p.y,p.z)))return false;
+      if(p.y<=WORLD_MIN_Y||p.y>WORLD_MAX_Y)return false;
+      const target=wild.getBlock(p.x,p.y,p.z);
+      if(target===BEDROCK_ID||next&&(isSolidBlock(target)||circuit?.isPart(target)))return false;
       if(isSolidBlock(next)&&Math.abs(x-p.x)<.736&&Math.abs(z-p.z)<.736&&feet<p.y+1&&feet+standingHeight>p.y)return false;
+      const component=redstoneKind(next);
+      if(component){
+        if(component==='note'||component==='bell')enableNotes();
+        const look=pointerFacing();
+        const flipped:Record<RedFacing,RedFacing>={north:'south',east:'west',south:'north',west:'east'};
+        const fx=hit.hit.x-p.x,fz=hit.hit.z-p.z;
+        const outlet=fx>0?'east':fx<0?'west':fz>0?'south':fz<0?'north':'down';
+        return circuit?.place(p,component,component==='chest'?flipped[look]:component==='hopper'&&outlet!=='down'?outlet:look,outlet)??false;
+      }
+      if(!next&&circuit?.isPart(target))return circuit.breakAt(p);
       if(!wild.setBlock(p.x,p.y,p.z,next))return false;
-      stream.mark(p.x,p.z);return true;
+      circuit?.edited(p);stream.mark(p.x,p.z);return true;
     },
     restore,
     async importSkin(file:Blob,model:SkinModel){
@@ -519,7 +635,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
 
     setMenuMotion(mode:MenuMotionMode){menuMotion=mode;},
     fov(n:number){baseFov=n;camera.fov=n;camera.updateProjectionMatrix()},
-    active(on:boolean){active=on;keys.clear();axis=[0,0];wTap=-Infinity;sprinting=false;},
+    active(on:boolean,keepCircuits=false){active=on;automationLive=keepCircuits;keys.clear();axis=[0,0];wTap=-Infinity;sprinting=false;},
     key(k:string,down:boolean){
       if(down){
         if(active&&k==='w'&&!keys.has(k)){const now=performance.now();sprinting=now-wTap<=275;wTap=now;}
@@ -531,7 +647,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     move(s:number,f:number){axis=[s,f]},
     swing(){attack=performance.now()},
     target(){return selected},
-    stop(){stopped=true;[hand,rig.group,portrait.group].forEach(disposePlayerModel);skin.texture.dispose();wildMobs?.dispose();wildSky?.dispose();stream?.dispose();wildSaves.clear();selectOutline.geometry.dispose();selectOutline.material.dispose();scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});portraitRenderer?.dispose();portraitRenderer?.forceContextLoss();portraitRenderer?.domElement.remove();cancelAnimationFrame(raf);resize.disconnect();r.domElement.removeEventListener('webglcontextlost',contextLost);r.dispose();boxgeo.dispose();plantGeo.dispose();grassGeo.dispose();exhibitHit.dispose();Object.values(mats).forEach(m=>m.dispose());texs.concat(labels).forEach(t=>t.dispose());transient.forEach(m=>m.dispose());r.domElement.remove()},
+    stop(){stopped=true;[hand,rig.group,portrait.group].forEach(disposePlayerModel);skin.texture.dispose();wildMobs?.dispose();wildSky?.dispose();redView?.dispose();if(audio)void audio.close().catch(()=>{});stream?.dispose();wildSaves.clear();selectOutline.geometry.dispose();selectOutline.material.dispose();scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});portraitRenderer?.dispose();portraitRenderer?.forceContextLoss();portraitRenderer?.domElement.remove();cancelAnimationFrame(raf);resize.disconnect();r.domElement.removeEventListener('webglcontextlost',contextLost);r.dispose();boxgeo.dispose();plantGeo.dispose();grassGeo.dispose();exhibitHit.dispose();Object.values(mats).forEach(m=>m.dispose());texs.concat(labels).forEach(t=>t.dispose());transient.forEach(m=>m.dispose());r.domElement.remove()},
   };
 }
 

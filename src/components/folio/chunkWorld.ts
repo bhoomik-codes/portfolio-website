@@ -2,8 +2,11 @@ import * as T from 'three';
 import {createWildFluid,fluidHeight,type WaterState} from './wildFluid';
 import {atlasHeight,atlasWidth,terrainTiles,textureLocations} from './blockPack';
 
-export const CHUNK_SIZE=16,WORLD_MIN_Y=-24,WORLD_MAX_Y=80;
-const SEA=3,H=WORLD_MAX_Y-WORLD_MIN_Y+1,AREA=CHUNK_SIZE*CHUNK_SIZE;
+export const CHUNK_SIZE=16,WORLD_MIN_Y=-64,WORLD_MAX_Y=319,BEDROCK_ID=274;
+// Wildermere's terrain and trees fit below this plane; builds in the upper
+// air are sparse so Java's full height does not quadruple chunk allocations.
+const SEA=3,GENERATED_TOP=47,H=GENERATED_TOP-WORLD_MIN_Y+1,AREA=CHUNK_SIZE*CHUNK_SIZE;
+const DENSE_CELLS=H*AREA;
 export type BlockId=number;
 export type BlockDefinition={id:number;name:string;material:string};
 export const creativeBlocks:readonly BlockDefinition[]=[
@@ -22,27 +25,44 @@ const wildTiles={
   261:'coal_ore',262:'iron_ore',263:'spruce_log',264:'folio_spruce_leaves',
   265:'birch_log',266:'folio_birch_leaves',
   267:'short_grass',268:'poppy',269:'dandelion',270:'cornflower',271:'oxeye_daisy',
-  272:'tall_grass_bottom',273:'tall_grass_top',
+  272:'tall_grass_bottom',273:'tall_grass_top',274:'bedrock',
 } as const;
 const tileForWild=(id:number):string|undefined=>wildTiles[id as keyof typeof wildTiles];
 export const isPlantBlock=(id:BlockId)=>id>=267&&id<=273;
-export const isSolidBlock=(id:BlockId)=>id!==0&&id!==10&&!isPlantBlock(id);
+const thinRedstone=new Set([281,283,284,285,286,287,288,297,298,299,301]);
+export const isSolidBlock=(id:BlockId)=>id!==0&&id!==10&&!isPlantBlock(id)&&!thinRedstone.has(id);
 export type Biome='meadow'|'woodland'|'taiga'|'dunes'|'highlands';
 export const chunkCoord=(value:number)=>Math.floor(value/CHUNK_SIZE);
 type Cell={x:number;y:number;z:number};
-type Chunk={blocks:Uint16Array;tops:Int16Array};
+type Chunk={blocks:Uint16Array;tops:Int16Array;upper:Map<number,Map<number,BlockId>>};
 type Hit={hit:Cell;adjacent:Cell;id:BlockId;distance:number};
 const key=(cx:number,cz:number)=>cx+','+cz;
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
 const smooth=(t:number)=>t*t*(3-2*t);
 const index=(lx:number,y:number,lz:number)=>(y-WORLD_MIN_Y)*AREA+lz*CHUNK_SIZE+lx;
+function chunkBlock(chunk:Chunk,i:number):BlockId{
+  if(i<DENSE_CELLS)return chunk.blocks[i]??0;
+  return chunk.upper.get(i%AREA)?.get(WORLD_MIN_Y+Math.floor(i/AREA))??0;
+}
+function writeChunkBlock(chunk:Chunk,i:number,id:BlockId){
+  if(i<DENSE_CELLS){chunk.blocks[i]=id;return;}
+  const column=i%AREA,y=WORLD_MIN_Y+Math.floor(i/AREA);
+  let values=chunk.upper.get(column);
+  if(id){
+    if(!values){values=new Map();chunk.upper.set(column,values);}
+    values.set(y,id);
+  }else if(values){
+    values.delete(y);
+    if(!values.size)chunk.upper.delete(column);
+  }
+}
 const horizontalSteps=[[-1,0],[1,0],[0,-1],[0,1]] as const;
 const sameCell=(a:Cell,b:Cell)=>a.x===b.x&&a.y===b.y&&a.z===b.z;
 
 export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=[]){
  const seedInt=Array.from(seed).reduce((n,c)=>Math.imul(n^(c.codePointAt(0)??0),16777619),2166136261);
  const materialsById=new Map(creativeBlocks.map(def=>[def.id,def.material]));
- for(const def of extras)if(Number.isInteger(def.id)&&def.id>16&&def.id<=255)materialsById.set(def.id,def.material);
+ for(const def of extras)if(Number.isInteger(def.id)&&def.id>16&&(def.id<=255||def.id>=281&&def.id<=511))materialsById.set(def.id,def.material);
  const loaded=new Map<string,Chunk>(),scratch=new Map<string,Chunk>(),edits=new Map<string,Map<number,number>>();
  function hash(x:number,z:number,salt:number){
    let n=seedInt^Math.imul(x,0x1f123bb5)^Math.imul(z,0x5f356495)^Math.imul(salt,0x165667b1);
@@ -107,7 +127,7 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
    return (biome==='taiga'?6:4)+Math.floor(hash(x,z,32)*3);
  };
  function generate(cx:number,cz:number){
-   const blocks=new Uint16Array(AREA*H),tops=new Int16Array(AREA);
+   const blocks=new Uint16Array(DENSE_CELLS),tops=new Int16Array(AREA);
    const ox=cx*CHUNK_SIZE,oz=cz*CHUNK_SIZE;
    for(let z=0;z<16;z++)for(let x=0;x<16;x++){
      const gx=ox+x,gz=oz+z,top=surfaceAt(gx,gz),cave=caveField(gx,gz),biome=biomeAt(gx,gz);
@@ -116,15 +136,21 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
      const cap=shore?(top<SEA-1&&patch>.56?257:biome==='highlands'?256:4):
        biome==='dunes'?4:snow?13:biome==='taiga'&&patch>.46?259:biome==='highlands'&&patch>.56?3:1;
      for(let y=WORLD_MIN_Y;y<top;y++){
+       const depth=y-WORLD_MIN_Y;
+       if(depth<5&&hash(gx,gz,2001+depth)<(5-depth)/5){
+         blocks[index(x,y,z)]=BEDROCK_ID;continue;
+       }
        if(cave(y,top))continue;
        let block=3;
        if(y===top-1)block=cap;
        else if(y>=top-3)block=cap===4?4:cap===256||cap===257?cap:2;
        else if(biome==='dunes'&&y>=top-6)block=258;
-       else if(y<WORLD_MIN_Y+10)block=260;
-       else if(y<top-5&&y>WORLD_MIN_Y+1){
-         const rolls=hash(gx+(y>>1)*213,gz,60+y);
-         if(rolls>.991)block=y<3?262:261;
+       else {
+         if(y<0||y<8&&hash(gx,gz,310+y)<(8-y)/8)block=260;
+         if(y<top-5&&y>WORLD_MIN_Y+4){
+           const rolls=hash(gx+(y>>1)*213,gz,60+y);
+           if(rolls>.991)block=y<3?262:261;
+         }
        }
        blocks[index(x,y,z)]=block;
      }
@@ -162,17 +188,19 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
        plant(x,top,z,272);plant(x,top+1,z,273);
      }else plant(x,top,z,267);
    }
-   return {blocks,tops};
+   return {blocks,tops,upper:new Map()};
  }
 
  function applyEdits(chunk:Chunk,changed:Map<number,number>|undefined){
    if(!changed)return chunk;
-   for(const [i,b] of changed)chunk.blocks[i]=b;
+   for(const [i,b] of changed)writeChunkBlock(chunk,i,b);
    for(const i of changed.keys())recount(chunk,i%AREA);
    return chunk;
  }
  function recount(c:Chunk,p:number){
-   let y=WORLD_MAX_Y;
+   const upper=c.upper.get(p);
+   if(upper){let top=GENERATED_TOP;for(const y of upper.keys())top=Math.max(top,y);c.tops[p]=top;return;}
+   let y=GENERATED_TOP;
    while(y>=WORLD_MIN_Y&&c.blocks[(y-WORLD_MIN_Y)*AREA+p]===0)y--;
    c.tops[p]=y;
  }
@@ -195,7 +223,7 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
  function rawBlock(x:number,y:number,z:number):BlockId{
    if(y<WORLD_MIN_Y||y>WORLD_MAX_Y)return 0;
    const cx=chunkCoord(x),cz=chunkCoord(z);
-   return readChunk(cx,cz).blocks[index(x-cx*16,y,z-cz*16)];
+   return chunkBlock(readChunk(cx,cz),index(x-cx*16,y,z-cz*16));
  }
  const water=createWildFluid(WORLD_MIN_Y,WORLD_MAX_Y,(x,y,z)=>{
    const id=rawBlock(x,y,z);return id===10?'source':isSolidBlock(id)?'solid':'open';
@@ -212,18 +240,19 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
    if(![x,y,z,id].every(Number.isSafeInteger)||y<=WORLD_MIN_Y||y>WORLD_MAX_Y||id!==0&&!materialsById.has(id))return false;
    const cx=chunkCoord(x),cz=chunkCoord(z),k=key(cx,cz);
    const c=readChunk(cx,cz),i=index(x-cx*16,y,z-cz*16);
-   if(c.blocks[i]===id)return false;
+   const old=chunkBlock(c,i);
+   if(old===id||old===BEDROCK_ID||id===BEDROCK_ID)return false;
    let changed=edits.get(k);
    if(!changed){changed=new Map();edits.set(k,changed);}
-   const old=c.blocks[i];changed.set(i,id);c.blocks[i]=id;
+   changed.set(i,id);writeChunkBlock(c,i,id);
    // Keep authored two-block plants and their supports coherent after creative edits.
-   const companion=old===272&&y<WORLD_MAX_Y&&c.blocks[i+AREA]===273?i+AREA:
-     old===273&&y>WORLD_MIN_Y&&c.blocks[i-AREA]===272?i-AREA:-1;
-   if(companion>=0){changed.set(companion,0);c.blocks[companion]=0}
-   if(id===0&&y<WORLD_MAX_Y&&isPlantBlock(c.blocks[i+AREA])){
-     const tall=c.blocks[i+AREA]===272;
-     changed.set(i+AREA,0);c.blocks[i+AREA]=0;
-     if(tall&&y+2<=WORLD_MAX_Y&&c.blocks[i+AREA*2]===273){changed.set(i+AREA*2,0);c.blocks[i+AREA*2]=0;}
+   const companion=old===272&&y<WORLD_MAX_Y&&chunkBlock(c,i+AREA)===273?i+AREA:
+     old===273&&y>WORLD_MIN_Y&&chunkBlock(c,i-AREA)===272?i-AREA:-1;
+   if(companion>=0){changed.set(companion,0);writeChunkBlock(c,companion,0)}
+   if(id===0&&y<WORLD_MAX_Y&&isPlantBlock(chunkBlock(c,i+AREA))){
+     const tall=chunkBlock(c,i+AREA)===272;
+     changed.set(i+AREA,0);writeChunkBlock(c,i+AREA,0);
+     if(tall&&y+2<=WORLD_MAX_Y&&chunkBlock(c,i+AREA*2)===273){changed.set(i+AREA*2,0);writeChunkBlock(c,i+AREA*2,0);}
    }
    recount(c,i%AREA);water.edited(x,y,z);return true;
  }
@@ -286,6 +315,7 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
      return faceY?name+'_top':name;
    }
    const material=materialsById.get(id);
+   if(material==='pack:honey_block_side'&&faceY)return faceY>0?'honey_block_top':'honey_block_bottom';
    return tileForWild(id)??(material?.startsWith('pack:')?material.slice(5):material?terrainTiles[material]:undefined);
  }
  type MeshData={p:number[];n:number[];uv:number[];idx:number[];col:number[]};
@@ -296,11 +326,11 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
    const localRaw=(x:number,y:number,z:number)=>{
      if(y<WORLD_MIN_Y)return 3;
      if(y>WORLD_MAX_Y)return 0;
-     if(x<0)return neighbors[0].blocks[index(15,y,z)];
-     if(x>=16)return neighbors[1].blocks[index(0,y,z)];
-     if(z<0)return neighbors[2].blocks[index(x,y,15)];
-     if(z>=16)return neighbors[3].blocks[index(x,y,0)];
-     return chunk.blocks[index(x,y,z)];
+     if(x<0)return chunkBlock(neighbors[0],index(15,y,z));
+     if(x>=16)return chunkBlock(neighbors[1],index(0,y,z));
+     if(z<0)return chunkBlock(neighbors[2],index(x,y,15));
+     if(z>=16)return chunkBlock(neighbors[3],index(x,y,0));
+     return chunkBlock(chunk,index(x,y,z));
    };
    function localWater(x:number,y:number,z:number,id=localRaw(x,y,z)):WaterState{
      return id===10?0:isSolidBlock(id)?-1:water.flow(ox+x,y,oz+z);
@@ -311,9 +341,10 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
    }
    const cellHeight=(x:number,y:number,z:number,state:WaterState)=>local(x,y+1,z)===10?1:fluidHeight(state);
    // Cache occlusion flags once per chunk; hot neighbor lookups need no material map.
-   const visibleThrough=new Uint8Array(274);
+   const visibleThrough=new Uint8Array(512);
    visibleThrough[0]=visibleThrough[9]=visibleThrough[10]=1;
    for(let id=267;id<=273;id++)visibleThrough[id]=1;
+   for(const id of thinRedstone)visibleThrough[id]=1;
    for(const [id,key] of materialsById)if(materials[key]?.transparent)visibleThrough[id]=1;
    const useAtlas=!!materials['world:atlas'];
    const dataFor=(key:number|string)=>{
@@ -324,10 +355,14 @@ export function createChunkWorld(seed:string, extras:readonly BlockDefinition[]=
    for(let z=0;z<16;z++)for(let x=0;x<16;x++){
      let tint:readonly [number,number,number]|undefined;
      const biomeTint=()=>tint??=grassTints[biomeAt(ox+x,oz+z)];
-     const top=Math.max(chunk.tops[z*16+x],water.highest(ox+x,oz+z));
-     for(let y=WORLD_MIN_Y;y<=top;y++){
-       const raw=chunk.blocks[index(x,y,z)];
-       const state=localWater(x,y,z,raw),id=state>=0?10:raw;if(!id)continue;
+     const column=z*16+x,flowTop=water.highest(ox+x,oz+z);
+     const denseTop=Math.max(Math.min(chunk.tops[column],GENERATED_TOP),flowTop);
+     const high=chunk.upper.get(column);
+     const sparse=high?[...high.keys()].filter(y=>y>denseTop):[];
+     for(let n=WORLD_MIN_Y;n<=denseTop+sparse.length;n++){
+       const y=n<=denseTop?n:sparse[n-denseTop-1];
+       const raw=chunkBlock(chunk,index(x,y,z));
+       const state=localWater(x,y,z,raw),id=state>=0?10:raw;if(!id||id>=281&&id<=306)continue;
        const waterTop=id===10?cellHeight(x,y,z,state):1;
        if(isPlantBlock(id)){
          if(!materials['world:plants'])continue;

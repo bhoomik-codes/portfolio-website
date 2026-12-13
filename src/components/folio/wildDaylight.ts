@@ -32,7 +32,7 @@ export function createWildDaylight(){
     light.position.set(24*Math.cos(angle),Math.max(6,28*Math.abs(height)),-12);
     light.color.copy(nightLight).lerp(dayLight,daylight).lerp(warm,twilight);
     light.intensity=.23+1.39*daylight;ambient.intensity=.53+1.17*daylight;
-    return {sky,phase:height>.14?'Day':height<-.14?'Night':Math.cos(angle)>0?'Dawn':'Dusk'};
+    return {sky,daylight,phase:height>.14?'Day':height<-.14?'Night':Math.cos(angle)>0?'Dawn':'Dusk'};
   }
   return {group,update,dispose(){group.removeFromParent();geometry.dispose();starMat.dispose();sun.material.dispose();moon.material.dispose();}};
 }
