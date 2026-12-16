@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { hallShelf, realmAwards } from '@/components/overworld/exhibits';
+import { hallShelf, labBuilds, realmAwards, upstreamWork } from '@/components/overworld/exhibits';
 
 const base = '/portfolio-website';
 const resume = `${base}/files/BhoomikSevta_Resume.pdf`;
@@ -120,6 +120,11 @@ export default function Home() {
         <ul className="awards">{realmAwards.map(a=><li key={a.title}><strong>{a.title}</strong><span>{a.mark}</span><span>{a.detail}</span></li>)}</ul>
         <h3 className="bookshelf-title">Project shelf</h3>
         <ul className="project-shelf">{hallShelf.map(item=><li key={item.title}><a href={item.href}>{item.title} <Arrow /></a><span>{item.detail}</span></li>)}</ul>
+        <h3 className="bookshelf-title" id="redstone-lab">Redstone Lab</h3>
+        <ul className="project-shelf">{labBuilds.map(item=><li key={item.title}><a href={item.href}>{item.title} <Arrow /></a><span>{item.detail}</span></li>)}</ul>
+        <h3 className="bookshelf-title" id="open-source">Open-source contributions</h3>
+        <ul className="project-shelf">{upstreamWork.map(item=><li key={item.title}><a href={item.href}>{item.title} <Arrow /></a><span>{item.detail}<br />{item.links.map((link,i)=><span key={link.href}>{i>0?' · ':''}<a href={link.href}>{link.name}</a></span>)}</span></li>)}</ul>
+        <p><a className="text-link" href={`${base}/folio/worlds/bixpurr-redstone-lab.schem`} download>Download the Redstone Lab schematic <Arrow down /></a></p>
       </section>
 
       <section className="about-section wrap" id="about" aria-labelledby="about-title">

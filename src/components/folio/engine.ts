@@ -82,7 +82,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     const box=textureLocations[id];
     if(!box)return mats[key]??mats.stone2;
     const map=pack.clone();map.offset.set((box[0]+.05)/atlasWidth,(atlasHeight-box[1]-15.95)/atlasHeight);map.repeat.set(15.9/atlasWidth,15.9/atlasHeight);map.needsUpdate=true;texs.push(map);
-    const plant=key.startsWith('plant:'),flame=id==='folio_lantern_panel';
+    const plant=key.startsWith('plant:'),flame=id==='folio_lantern_panel'||id==='redstone_lamp_on';
     const glass=id.includes('glass'),leaf=id.includes('leaves')&&!id.startsWith('folio_'),water=key==='wildWater';
     const tint=id==='grass_block_top'?'#9bbf6f':plant&&id.includes('grass')?'#8cae60':water?'#80b9df':'#fff';
     return mats[key]=new T.MeshLambertMaterial({map,transparent:glass||water,opacity:glass?.57:water?.73:1,depthWrite:!glass&&!water,alphaTest:leaf||plant?.42:0,side:plant?T.DoubleSide:T.FrontSide,color:tint,
@@ -185,8 +185,8 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
     scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
     transient.splice(0).forEach(m=>m.dispose());labels.splice(0).forEach(t=>t.dispose());
     scene=new T.Scene();view=next;if(next==='menu')menuElapsed=0;bounds=[];targets=[];selected=-2;x=0;z=1.8;yaw=0;pitch=.035;feet=velocity=stride=0;eyeY=1.67;attack=-1000;scene.add(rig.group);rig.group.visible=false;
-    const cave=next==='lab'&&!build, hall=next==='trophy'&&!build;
-    const sky=cave?'#192234':hall?'#819cb5':'#81b2ef';
+    const lab=next==='lab', cave=lab&&!build, hall=next==='trophy'&&!build;
+    const sky=lab?'#192234':hall?'#819cb5':'#81b2ef';
     scene.background=new T.Color(sky);scene.fog=new T.Fog(sky,cave?12:next==='wilds'?24:28,cave?45:next==='wilds'?36:69);
     sun=new T.DirectionalLight(cave?'#a5b5e2':'#fff0cc',1.62);sun.position.set(-10,24,14);
     ambient=new T.HemisphereLight(cave?'#c0bde6':'#f5f4eb',cave?'#585072':'#94856f',cave?1.18:1.7);
@@ -247,7 +247,7 @@ export function boot(host:HTMLElement, aimed:(index:number)=>void, lost:()=>void
       if(!path&&!rim&&Math.abs(ix)>6&&grass>.979&&(iz<8||next==='menu')&&!hall)tree(ix,iz,height,3+Math.floor(rand(iz,ix)*4),cave?'purple':['orange','yellow','red','leaf'][Math.floor(rand(iz,ix)*4)]);
       if(!hall&&!cave&&!path&&!rim&&grass>.933)b(grass>.97?'orange':'leaf',ix,height+.11,iz,.23,.22,.28);
     }
-    if(!cave&&next!=='wilds'){
+    if(!lab&&next!=='wilds'){
       b('gold',-29,21,-66,5.8,5.8,.8);
       for(let i=0;i<18;i++){const px=rand(i,23)*129-65,pz=-rand(i+8,10)*82; b('cloud',px,16+rand(i,18)*6,pz,5+rand(i,82)*9,.32,2+rand(i,7)*4)}
     }

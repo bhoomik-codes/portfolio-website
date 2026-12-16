@@ -6,6 +6,24 @@ export const hallShelf = [
   { title:'Windows Toolbox', detail:'Catalog and launcher for command-line tools', href:'https://github.com/bhoomik-codes/windows-toolbox-tui' },
 ];
 
+export const labBuilds = [
+  { title:'Guddu Prepper', detail:'Offline-first Class 10 Social Science practice on Android, with a playable web edition.', href:'https://bhoomik-codes.github.io/Guddu-Prepper/' },
+  { title:'Evenly', detail:'Shared expense tracking with group balances and settlements across web and Android.', href:'https://evenly-expenses.onrender.com/' },
+  { title:'NPTEL Prep Suite', detail:'Wildlife Ecology study suite with weekly practice, flashcards and timed mock exams.', href:'https://bhoomik-codes.github.io/nptel-prep/' },
+  { title:'HighStriker', detail:'A timing-based carnival arcade game packaged for desktop with Rust and Tauri.', href:'https://github.com/bhoomik-codes/highstriker-game' },
+  { title:'CampusEcho', detail:'A campus chat prototype with temporary channels and file sharing over Socket.IO.', href:'https://github.com/bhoomik-codes/campus-echo' },
+  { title:'KURUMI Native', detail:'A Rust and Slint experiment in building a native desktop client for local AI.', href:'https://github.com/bhoomik-codes/kurumi-slint' },
+];
+
+export const upstreamWork = [
+  { title:'Futon', detail:'My Kotlin JSON theme importer, dynamic theming and parser tests shipped in Futon 10.0.', href:'https://github.com/AppFuton/Futon/releases/tag/v10.0', links:[{name:'Merged PR #133',href:'https://github.com/AppFuton/Futon/pull/133'}] },
+  { title:'IdleFantasy', detail:'Three merged Android fixes: offline task catch-up, atomic quest rewards and reliable dungeon unlocks.', href:'https://github.com/tristinbaker/IdleFantasy/pulls?q=is%3Apr+is%3Amerged+author%3Abhoomik-codes', links:[
+    {name:'Offline catch-up',href:'https://github.com/tristinbaker/IdleFantasy/pull/529'},
+    {name:'Quest rewards',href:'https://github.com/tristinbaker/IdleFantasy/pull/715'},
+    {name:'Dungeon unlocks',href:'https://github.com/tristinbaker/IdleFantasy/pull/781'},
+  ] },
+];
+
 export const realmAwards = [
   { title:'Cyber Security Hackathon 2026', mark:'Team award', detail:'Rajasthan Police / R4C · Drishti · PS04' },
   { title:'CodeX 3.0', mark:'First runner-up · ₹40,000 team prize', detail:'GuardSaaB · Hackingly at PIET, Panipat' },

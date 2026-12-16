@@ -106,7 +106,7 @@ export function cabinScene(data:CabinData,add:(kind:string,x:number,y:number,z:n
    }
    const parts=boxes(id,props);
    for(const [dx,dy,dz,w,h,d] of parts){
-      add(material(id),kx+dx,y+dy,kz+dz,w,h,d);
+      add(id==='redstone_lamp'&&props.lit==='true'?'pack:redstone_lamp_on':material(id),kx+dx,y+dy,kz+dz,w,h,d);
       if(!nonSolid.test(id)&&!foliage(id)){
         const key=kx+','+kz;(walls.get(key)??(walls.set(key,[]),walls.get(key)!)).push({x:kx+dx,y:y+dy,z:kz+dz,w,h,d});
       }

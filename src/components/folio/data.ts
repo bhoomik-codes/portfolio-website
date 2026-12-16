@@ -1,10 +1,10 @@
-import { exhibits, hallShelf, realmAwards } from '../overworld/exhibits';
+import { exhibits, hallShelf, labBuilds, realmAwards, upstreamWork } from '../overworld/exhibits';
 export { publicResume } from '../overworld/exhibits';
 export const worlds = [
   { id:'home', name:'Home', sub:'Builder’s Cabin · About me', seed:'Bhoomik’s Litematica build', icon:'cabin' },
   { id:'trophy', name:'Trophy Room', sub:'Projects · Hackathons · Awards', seed:'Mountain stronghold', icon:'trophy' },
   { id:'wilds', name:'Wildermere', sub:'Streamed terrain · Caves · Creative building', seed:'Creative · Random or custom seed', icon:'compass' },
-  { id:'lab', name:'Redstone Lab', sub:'Experiments · Smaller builds', seed:'Deep cavern', icon:'lab' },
+  { id:'lab', name:'Redstone Lab', sub:'Live builds · Experiments · Open source', seed:'Copper workshop', icon:'lab' },
 ] as const;
 export type WorldId = typeof worlds[number]['id'];
 export type Spot = { title:string; detail:string; href?:string; icon:string; x:number; z:number; y?:number; color:string };
@@ -20,5 +20,7 @@ export const spots:Record<WorldId,Spot[]> = {
     ...realmAwards.map((a,i)=>p(a.title,a.mark+' · '+a.detail,'trophy',(i-1)*3,-27,'#ffd36d')),
   ],
   wilds:[],
-  lab:hallShelf.map((e,i)=>p(e.title,e.detail,'gem',(i%2===0?-1:1)*3,-7-Math.floor(i/2)*5,'#9ce6ff',e.href)),
+  lab:[...hallShelf,...labBuilds,...upstreamWork].map((e,i)=>p(
+    e.title,e.detail,i>=11?'book':'gem',(i%2===0?-1:1)*3,-7-Math.floor(i/2)*3,
+    i<5?'#9ce6ff':i<11?'#ffb276':'#a4f1df',e.href)),
 };

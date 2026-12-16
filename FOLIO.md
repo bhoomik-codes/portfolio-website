@@ -4,7 +4,9 @@ A static first-person browser game. Run `npm ci` and `npm run build` to produce 
 
 * Home: an autumn valley and an A-frame cabin with biography, experience, and education exhibits.
 * Trophy Room: an explorable stone stronghold with primary projects and award pedestals.
-* Redstone Lab: a cavern gallery with smaller experiments and repositories.
+* Redstone Lab: a 43 × 53 block copper-and-deepslate workshop with 13 exhibits: the project archive, live builds, and an open-source gallery. The original Sponge v3 build is in `public/folio/worlds/bixpurr-redstone-lab.schem`; rebuild it with `python3 scripts/build-redstone-lab.py`. Its redstone fixtures are decorative. For working circuits, use Wildermere’s Redstone demo seed.
+
+Lab layout references: the [Schemcraft laboratory](https://www.schemcraft.com/schematics/ultimate-redstone-laboratory-survival-base) for its central floor and side wings, and the [MinePilot Redstone Computer Museum](https://www.myminepilot.com/builds/redstone-computing-laboratory) for copper wayfinding and walk-through exhibits. The Lab uses its own schematic, not either downloaded build.
 
 Desktop: WASD, mouse or drag, Space, Shift, 1–9, E, Esc, right click, R. Mobile: joystick, swipe to look, and touch action buttons. Default FOV 99. Discoveries, settings, and the imported skin stay in this browser. Item art and the reference-based character are not official Minecraft assets. See `public/folio/CREDITS.txt`.
 

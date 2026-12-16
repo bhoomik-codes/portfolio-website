@@ -8,6 +8,11 @@ export type VenueBuild={structure:Decoded;exhibits:Spot[];spawn?:VenueConfig['sp
 const base='/portfolio-website/folio/worlds/';
 export const venueConfigs:Partial<Record<WorldId,VenueConfig>>={
  home:{url:base+'bixpurr-cabin.litematic',format:'litematic',spawn:{x:23,y:1,z:39,yaw:0},border:11,markers:{'23,2,19':0,'17,2,25':1,'29,2,25':2}},
+ lab:{url:base+'bixpurr-redstone-lab.schem',format:'schem',spawn:{x:21,y:1,z:49,yaw:0},border:0,markers:{
+   '7,2,19':0,'12,2,19':1,'7,2,25':2,'12,2,25':3,'7,2,31':4,
+   '31,2,31':5,'36,2,31':6,'31,2,38':7,'36,2,38':8,'31,2,23':9,'36,2,23':10,
+   '18,2,13':11,'24,2,13':12,
+ }},
 };
 async function openFile(file:Blob,format:VenueConfig['format']):Promise<Decoded>{
  if(format==='litematic'){const {decodeLitematic}=await import('./litematic');return decodeLitematic(file)}
@@ -38,7 +43,11 @@ const loaded=new Map<string,Promise<Decoded>>();
 export async function loadVenue(id:WorldId):Promise<VenueBuild|undefined>{
  const conf=venueConfigs[id];if(!conf)return;
  const structure=await loadVenueUrl(conf.url,conf.format);
- return {structure,spawn:conf.spawn,border:conf.border,exhibits:markerExhibits(structure,spots[id],conf.markers??{})};
+ const exhibits=markerExhibits(structure,spots[id],conf.markers??{});
+ // Keep authored discovery IDs stable even when the importer returns markers in scan order.
+ const order=new Map(Object.values(conf.markers??{}).map(i=>[spots[id][i]?.title,i]));
+ exhibits.sort((a,b)=>(order.get(a.title)??Infinity)-(order.get(b.title)??Infinity));
+ return {structure,spawn:conf.spawn,border:conf.border,exhibits};
 }
 export async function loadVenueUrl(input:string,format?:VenueConfig['format']):Promise<Decoded>{
  const url=new URL(input,location.href);
