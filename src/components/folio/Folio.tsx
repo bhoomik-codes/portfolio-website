@@ -30,7 +30,7 @@ const motionKey='bixpurr-menu-motion';
 const socials=[
  {name:'GitHub',detail:'Source code and experiments',href:'https://github.com/bhoomik-codes'},
  {name:'LinkedIn',detail:'Work, hackathons and updates',href:'https://www.linkedin.com/in/bhoomik-sevta/'},
- {name:'Instagram',detail:'Profile link not added yet',href:''},
+ {name:'Instagram',detail:'@bksevta123 · Personal profile',href:'https://www.instagram.com/bksevta123/'},
 ];
 const items=[
  {name:'Résumé',icon:'book'},{name:'Home',icon:'cabin',world:'home'},{name:'Trophy Room',icon:'trophy',world:'trophy'},
