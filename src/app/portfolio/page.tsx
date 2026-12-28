@@ -1,145 +1,38 @@
-import Image from 'next/image';
-import { hallShelf, labBuilds, realmAwards, upstreamWork } from '@/components/overworld/exhibits';
+import type {Metadata} from 'next';
+import {hallShelf,labBuilds,realmAwards,upstreamWork} from '@/components/overworld/exhibits';
+import ExhibitionStage from './ExhibitionStage';
+import ProjectMedia from './ProjectMedia';
+import './exhibition.css';
 
-const base = '/portfolio-website';
-const resume = `${base}/files/BhoomikSevta_Resume.pdf`;
-const github = 'https://github.com/bhoomik-codes';
-const linkedIn = 'https://www.linkedin.com/in/bhoomik-sevta/';
-const email = '2007bhoomiksevta11@gmail.com';
-
-const work = [
-  {
-    id: 'drishti',
-    name: 'Drishti',
-    type: 'COMPUTER VISION / TEAM PROJECT',
-    headline: 'From CCTV footage to reviewable evidence.',
-    details: 'An offline workstation prototype for ATM footage review. Investigators align video with transaction time, review ranked frames, and export a traceable evidence package. A human makes the final call.',
-    stack: 'Python · OpenCV · React',
-    links: [{ name: 'Project source', href: `${github}/CYBER-HACK` }],
-  },
-  {
-    id: 'guard',
-    name: 'GuardSaaB',
-    type: 'AGENT GOVERNANCE / TEAM PROTOTYPE',
-    headline: 'A checkpoint between intent and execution.',
-    details: 'A policy layer for integrated AI tools. Requests can be allowed, blocked, or held for human approval, with a decision trail. Enforcement applies to tools routed through the guard.',
-    stack: 'TypeScript · MCP · PostgreSQL',
-    links: [{ name: 'Project source', href: `${github}/codex-3-hackathon/tree/sentinel-guarded-triage` }],
-  },
-  {
-    id: 'kurumi',
-    name: 'KURUMI',
-    type: 'LOCAL AI / DESKTOP SOFTWARE',
-    headline: 'A desktop workspace for local models.',
-    details: 'An Electron client for running and managing local AI models. The interface brings together streaming Ollama chat, model discovery, and document retrieval, with chat history saved in SQLite.',
-    stack: 'Electron · TypeScript · Ollama · SQLite',
-    links: [{ name: 'Project source', href: `${github}/kurumi` }],
-  },
-  {
-    id: 'ibvap',
-    name: 'IBVAP',
-    type: 'SMART INDIA HACKATHON / TEAM PROTOTYPE',
-    headline: 'An incident timeline built for review.',
-    details: 'A Smart India Hackathon 2026 prototype (PS 26187) for reviewing CCTV incidents. Human operators can inspect a timeline and see the evidence records attached to each event.',
-    stack: 'Case review · Event timeline · Evidence records',
-    links: [{ name: 'Project source', href: `${github}/sih-2026-raw` }],
-  },
+const base='/portfolio-website';
+const resume=base+'/files/BhoomikSevta_Resume.pdf';
+const github='https://github.com/bhoomik-codes';
+const media=(name:string)=>base+'/exhibition/'+name;
+export const metadata:Metadata={title:'Bhoomik Sevta — Software & Experiments | BIXPURR',description:'A collection of software, local AI, developer tools, games and experiments by Bhoomik Sevta. Explore projects, real screenshots and demos.',alternates:{canonical:'https://bhoomik-codes.github.io/portfolio-website/portfolio/'},openGraph:{title:'Bhoomik Sevta — Software & Experiments',description:'Explore the workbench: real projects, local AI, developer tools and more.',url:'https://bhoomik-codes.github.io/portfolio-website/portfolio/',images:[{url:'https://bhoomik-codes.github.io/portfolio-website/exhibition/guddu.webp'}]}};
+const work=[
+ {id:'drishti',name:'Drishti',type:'COMPUTER VISION / TEAM PROTOTYPE',headline:'Make footage reviewable.',details:'An offline workstation for reviewing ATM CCTV. Investigators align video with transaction time, review candidate frames and export an evidence package for human review.',stack:'Python / OpenCV / React',color:'#eeae68',href:github+'/CYBER-HACK',images:[{src:media('drishti.webp'),caption:'Local application capture · review interface'}]},
+ {id:'guard',name:'GuardSaaB',type:'AGENT GOVERNANCE / TEAM PROTOTYPE',headline:'Put a checkpoint before execution.',details:'A policy layer for integrated AI tools. Requests can be allowed, blocked, or sent for approval, with a decision trail for routed tools. Built by the team that earned first runner-up at CodeX 3.0.',stack:'TypeScript / MCP / PostgreSQL',color:'#c5f570',href:github+'/codex-3-hackathon/tree/sentinel-guarded-triage',images:[{src:media('guard.webp'),caption:'Local GuardSaaB interface · demo environment'}]},
+ {id:'kurumi',name:'KURUMI',type:'LOCAL AI / DESKTOP SOFTWARE',headline:'Keep your AI workspace local.',details:'An Electron client for managing local models: streaming Ollama chat, model discovery and document retrieval with SQLite history.',stack:'Electron / TypeScript / Ollama / SQLite',color:'#ca9ae9',href:github+'/kurumi',images:[{src:media('kurumi-chat.webp'),caption:'Original repository screenshot · chat interface'},{src:media('kurumi-models.webp'),caption:'Original repository screenshot · model management'},{src:media('kurumi-store.webp'),caption:'Original repository screenshot · model store'}]},
+ {id:'ibvap',name:'IBVAP',type:'SMART INDIA HACKATHON / TEAM PROTOTYPE',headline:'Make incident timelines useful.',details:'A Smart India Hackathon 2026 prototype (PS 26187) for examining incident records and CCTV event timelines with human review.',stack:'React / Python / Case review',color:'#80b7e4',href:github+'/sih-2026-raw',images:[{src:media('ibvap.webp'),caption:'Local dashboard capture · synthetic incident fixture (no live feed)'}]},
+ {id:'guddu',name:'Guddu Prepper',type:'EDUCATION / ANDROID & WEB',headline:'Revision that actually sticks.',details:'An offline-first Social Science study tool for Class 10, with searchable concepts, practice questions, map drills and answer feedback. Built for my younger brother.',stack:'Kotlin / React / TypeScript',color:'#eab76e',href:github+'/Guddu-Prepper',live:'https://bhoomik-codes.github.io/Guddu-Prepper/',images:[{src:media('guddu.webp'),caption:'Real local web capture · study desk'},{src:media('guddu-review.webp'),caption:'Local capture · review desk'}],video:media('guddu-demo.mp4')},
+ {id:'ragify',name:'Ragify',type:'DOCUMENT INTELLIGENCE / WEB APP',headline:'Turn documents into a conversation.',details:'A document-based chat application with semantic chunking and streaming responses. A practical exploration of retrieval-augmented generation.',stack:'Next.js / TypeScript / RAG / SQLite',color:'#c5d2ff',href:github+'/ragify',images:[{src:media('ragify.webp'),caption:'Original repository screenshot · document chat'},{src:media('ragify-home.webp'),caption:'Original repository screenshot · workspace'}]},
+ {id:'bixpurr',name:'Bixpurr Solutions',type:'WEB DESIGN / CONCEPT SHOWCASE',headline:'Design with a point of view.',details:'A collection of fictional business website concepts showcasing responsive design, real 3D machinery and original visual direction. These are demos, not client engagements.',stack:'HTML / JavaScript / CSS / Blender',color:'#ed8b83',href:github+'/jaipur-business-concepts',live:'https://bhoomik-codes.github.io/jaipur-business-concepts/bixpurr-solutions/',images:[{src:media('bixpurr.webp'),caption:'Actual deployed website capture · concept showcase'},{src:media('industrial.webp'),caption:'Actual deployed concept site · Fieldline Works'}],video:media('industrial-process.mp4'),videoCaption:'Original Blender machinery animation used in Fieldline Works.'},
 ];
-
-function ProjectVisual({ id }: { id: string }) {
-  if (id === 'drishti') return <div className="visual visual-drishti" aria-hidden="true">
-    <div className="visual-label"><span>FRAME REVIEW</span><span>OFFLINE</span></div>
-    <div className="frame-grid">
-      <div className="review-frame"><div className="person"><i /><b /></div><span>FRAME 012</span></div>
-      <div className="review-frame frame-active"><div className="person"><i /><b /></div><span>FRAME 019</span></div>
-      <div className="review-frame"><div className="person"><i /><b /></div><span>FRAME 026</span></div>
-    </div>
-    <div className="visual-footer"><i /> <span>EXAMPLE REVIEW FLOW</span><b>02 / 03</b></div>
-  </div>;
-  if (id === 'guard') return <div className="visual visual-guard" aria-hidden="true">
-    <div className="visual-label"><span>POLICY DECISIONS</span><span>PROTOTYPE</span></div>
-    <div className="guard-flow"><span>TOOL REQUEST</span><i /><span>POLICY CHECK</span><i /><span>RESULT</span></div>
-    <div className="guard-choices"><b>✓ ALLOW</b><b>• REVIEW</b><b>× BLOCK</b></div>
-    <div className="visual-footer"><i /> <span>ROUTED TOOLS ONLY</span><b>MCP</b></div>
-  </div>;
-  if (id === 'ibvap') return <div className="visual visual-ibvap" aria-hidden="true">
-    <div className="visual-label"><span>INCIDENT REVIEW</span><span>PROTOTYPE</span></div>
-    <div className="event-console"><span>CASE OPENED</span><span>EVIDENCE LOGGED</span><span>REVIEW COMPLETE</span></div>
-    <div className="visual-footer"><i /> <span>ILLUSTRATIVE WORKFLOW</span><b>PS 26187</b></div>
-  </div>;
-  return <div className="visual visual-kurumi" aria-hidden="true">
-    <div className="visual-label"><span>MODEL CONSOLE</span><span>LOCAL RUNTIME</span></div>
-    <div className="model-console"><span>OLLAMA SESSION</span><div>› Prompt</div><div className="stream-line">‹ Streaming reply <b /></div></div>
-    <div className="visual-footer"><i /> <span>DESKTOP WORKSPACE</span><b>SQLITE HISTORY</b></div>
-  </div>;
-}
-
-function Arrow({ down = false }: { down?: boolean }) {
-  return <svg aria-hidden="true" viewBox="0 0 16 16" width="13" height="13" style={{display:'inline-block', verticalAlign:'-.13em', flexShrink:0}} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={down ? 'M8 2v11m-4-4 4 4 4-4' : 'M4 12l8-8M5 4h7v7'} /></svg>;
-}
-
-export default function Home() {
-  return <>
-    <a className="skip" href="#main">Skip to content</a>
-    <header className="site-header wrap">
-      <a href="#hero" className="brand" aria-label="Bhoomik Sevta, home"><b aria-hidden="true">BS</b><span>Bhoomik Sevta</span></a>
-      <nav aria-label="Primary navigation"><a href="#projects">Work</a><a href="#recognition">Awards</a><a href="#contact">Contact</a></nav>
-      <a className="top-resume" href={resume} download>Résumé <Arrow down /></a>
-    </header>
-    <main id="main">
-      <section className="hero wrap realm-hero" id="hero" aria-labelledby="hero-title">
-        <div className="realm-intro">
-          <div>
-            <p className="kicker"><i /> BOOTING PERSONAL WORLD <span aria-hidden="true">/</span> CHAPTER 01</p>
-            <h1 id="hero-title">Bixpurr’s <span>Overworld</span></h1>
-            <p className="hero-description"><strong>Bhoomik Sevta.</strong> I build local AI tools, review workflows, and controls for automated decisions.</p>
-          </div>
-          <div className="hero-actions"><a className="button" href="#projects">See selected work <Arrow /></a><a className="text-link" href={resume} download>Download résumé <Arrow down /></a></div>
-        </div>
-        <a className="button" href="/portfolio-website/">Return to Folio Edition</a>
-        <p className="world-credit">Original island and builds · <a href="https://kenney.nl/assets/voxel-pack">Voxel Pack textures by Kenney (CC0)</a> · Build references: <a href="https://minecraftblueprints.org/build/aspen-aframe">Aspen A-Frame</a>, <a href="https://minecraftblueprints.org/build/park-pavilion">Park Pavilion</a></p>
-      </section>
-
-      <section className="work-section wrap" id="projects" aria-labelledby="work-title">
-        <div className="section-head"><p className="kicker">01 / SELECTED WORK</p><h2 id="work-title">What I’ve built</h2><p>Computer vision, policy controls for AI tools, and a desktop workspace for local models.</p></div>
-        <div className="project-grid">{work.map((project, i) => <article className="project" id={project.id} key={project.id}>
-          <ProjectVisual id={project.id} />
-          <div className="project-content">
-            <p className="project-index">0{i+1} / {project.type}</p>
-            <h3>{project.name}</h3>
-            <p className="project-headline">{project.headline}</p>
-            <p className="project-description">{project.details}</p>
-            <p className="project-stack">{project.stack}</p>
-            <div className="project-links">{project.links.map(link => <a key={link.href} href={link.href}>{link.name} <Arrow /></a>)}</div>
-          </div>
-        </article>)}</div>
-      </section>
-
-      <section className="recognition wrap" id="recognition" aria-labelledby="recognition-title">
-        <div className="section-head"><p className="kicker">02 / ACHIEVEMENTS</p><h2 id="recognition-title">The trophy room</h2><p><strong>10+ hackathons participated in</strong> · <strong>3 awards</strong></p></div>
-        <ul className="awards">{realmAwards.map(a=><li key={a.title}><strong>{a.title}</strong><span>{a.mark}</span><span>{a.detail}</span></li>)}</ul>
-        <h3 className="bookshelf-title">Project shelf</h3>
-        <ul className="project-shelf">{hallShelf.map(item=><li key={item.title}><a href={item.href}>{item.title} <Arrow /></a><span>{item.detail}</span></li>)}</ul>
-        <h3 className="bookshelf-title" id="redstone-lab">Redstone Lab</h3>
-        <ul className="project-shelf">{labBuilds.map(item=><li key={item.title}><a href={item.href}>{item.title} <Arrow /></a><span>{item.detail}</span></li>)}</ul>
-        <h3 className="bookshelf-title" id="open-source">Open-source contributions</h3>
-        <ul className="project-shelf">{upstreamWork.map(item=><li key={item.title}><a href={item.href}>{item.title} <Arrow /></a><span>{item.detail}<br />{item.links.map((link,i)=><span key={link.href}>{i>0?' · ':''}<a href={link.href}>{link.name}</a></span>)}</span></li>)}</ul>
-        <p><a className="text-link" href={`${base}/folio/worlds/bixpurr-redstone-lab.schem`} download>Download the Redstone Lab schematic <Arrow down /></a></p>
-      </section>
-
-      <section className="about-section wrap" id="about" aria-labelledby="about-title">
-        <div><p className="kicker">ABOUT / EXPERIENCE</p><h2 id="about-title">From classwork<br />to working software.</h2></div>
-        <div className="about-detail"><Image src={`${base}/images/bhoomik-portrait.webp`} alt="Bhoomik Sevta" width={64} height={64} /><p>I’m studying Computer Science and Engineering at JECRC University, Jaipur, with a focus on AI and machine learning. At Vidhema Technologies, I worked on a Django attendance system with role-based dashboards and reporting.</p>
-          <div className="toolkit" id="skills" aria-label="Core tools">
-            {['Python','Django','TypeScript','React','Kotlin','PostgreSQL','GitHub Actions'].map(skill => <span key={skill}>{skill}</span>)}
-          </div>
-        </div>
-      </section>
-
-      <section className="contact" id="contact" aria-labelledby="contact-title">
-        <div className="wrap contact-inner"><div><p className="kicker"><i /> OPEN TO TECHNICAL INTERNSHIPS</p><h2 id="contact-title">Let’s talk.</h2><p>Software engineering and applied AI roles in Jaipur, Delhi NCR, or remote.</p></div><a className="button" href={`mailto:${email}`}>Email me <Arrow /></a></div>
-      </section>
-    </main>
-    <footer className="wrap footer"><span>© 2026 Bhoomik Sevta</span><div><a href={github}>GitHub <Arrow /></a><a href={linkedIn}>LinkedIn <Arrow /></a><a href={resume} download>Résumé <Arrow down /></a></div></footer>
-  </>;
-}
+const projections=[work[4],work[0],work[1],work[2],work[6]].map(p=>({id:p.id,name:p.name,type:p.type,media:p.images[0].src,color:p.color}));
+const arrow=<svg className="ex-arrow" aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12 12 4M5 4h7v7"/></svg>;
+export default function Portfolio(){return <div className="exhibition">
+ <a className="ex-skip" href="#work-main">Skip to work</a>
+ <header className="ex-nav ex-wrap"><a className="ex-mark" href={base+'/'} aria-label="Return to Minecraft Folio"><b>BS<span>✳</span></b><span>BHOOMIK SEVTA<small>SOFTWARE / EXPERIMENTS</small></span></a><nav aria-label="Portfolio navigation"><a href="#projects">Work</a><a href="#recognition">Awards</a><a href="#about">About</a><a href="#contact">Contact</a></nav><a className="ex-nav-resume" href={resume} download>Résumé <span aria-hidden="true">↓</span></a></header>
+ <main id="work-main">
+  <section className="ex-hero ex-wrap" id="hero"><div className="ex-hero-copy"><div className="ex-overline"><span className="ex-dot"/> JAIPUR, INDIA <span className="ex-dotline"/> AVAILABLE FOR TECHNICAL WORK</div><h1>Curiosity<br/> <em>into code.</em></h1><p className="ex-lede">Hey, I’m <strong>Bhoomik Sevta.</strong> I build software that makes complicated things simpler — from local AI and secure agents to experiences worth exploring.</p><div className="ex-hero-actions"><a href="#projects" className="ex-primary">Explore my work <span>↓</span></a><a href={base+'/'} className="ex-game">Play my Minecraft portfolio {arrow}</a></div><div className="ex-hero-index"><span>01—07 / SELECTED WORK</span><span>2024—2026</span></div></div><ExhibitionStage projects={projections}/></section>
+  <div className="ex-band"><div className="ex-wrap ex-band-inner"><span>THINK.</span><span>BUILD.</span><span>TEST.</span><span>ITERATE.</span><span>SHIP.</span></div></div>
+  <section className="ex-work ex-wrap" id="projects"><div className="ex-section-head"><div><p className="ex-overline">01 / THE WORK</p><h2>Selected <em>builds.</em></h2></div><p>Actual screens, not concept illustrations. Open a capture to inspect the work up close.</p></div>
+  {work.map((p,i)=><article className={'ex-project ex-project-'+(i%2?'alt':'normal')} id={p.id} key={p.id} style={{'--project-accent':p.color} as React.CSSProperties}><div className="ex-project-info"><div className="ex-project-kicker"><span>{String(i+1).padStart(2,'0')}</span>{p.type}</div><h3>{p.name}<span>.</span></h3><p className="ex-project-headline">{p.headline}</p><p className="ex-description">{p.details}</p><p className="ex-stack">{p.stack}</p><div className="ex-project-links"><a href={p.href} target="_blank" rel="noreferrer">Source code {arrow}</a>{'live'in p&&p.live&&<a href={p.live} target="_blank" rel="noreferrer">Live project {arrow}</a>}</div></div><ProjectMedia name={p.name} images={p.images} video={'video'in p?p.video:undefined} videoCaption={'videoCaption'in p?p.videoCaption:undefined}/></article>)}
+  </section>
+  <section className="ex-achievements" id="recognition"><div className="ex-wrap"><div className="ex-section-head"><div><p className="ex-overline">02 / RECOGNITION</p><h2>Built under <em>pressure.</em></h2></div><p>10+ hackathons participated in · 3 awards. Team wins, earned together.</p></div><ol className="ex-awards">{realmAwards.map((a,i)=><li key={a.title}><span className="ex-award-num">0{i+1}</span><div><h3>{a.title}</h3><p>{a.detail}</p></div><strong>{a.mark}</strong></li>)}</ol></div></section>
+  <section className="ex-library ex-wrap" id="redstone-lab"><div className="ex-section-head"><div><p className="ex-overline">03 / OPEN WORKBENCH</p><h2>Always <em>building.</em></h2></div><p>Smaller experiments, apps and ideas worth revisiting.</p></div><div className="ex-library-grid"><div><h3>Project shelf</h3>{hallShelf.map(x=><a key={x.title} href={x.href} className="ex-list-row"><span><strong>{x.title}</strong><small>{x.detail}</small></span>{arrow}</a>)}</div><div><h3>Redstone lab</h3>{labBuilds.map(x=><a key={x.title} href={x.href} className="ex-list-row"><span><strong>{x.title}</strong><small>{x.detail}</small></span>{arrow}</a>)}<a className="ex-download" href={base+'/folio/worlds/bixpurr-redstone-lab.schem'} download>Download Redstone Lab schematic ↓</a></div></div><div id="open-source" className="ex-upstream"><h3>Open-source contributions</h3>{upstreamWork.map(x=><article key={x.title}><h4><a href={x.href}>{x.title} {arrow}</a></h4><p>{x.detail}</p><div>{x.links.map(l=><a key={l.href} href={l.href}>{l.name} {arrow}</a>)}</div></article>)}</div></section>
+  <section className="ex-about ex-wrap" id="about"><div className="ex-portrait"><img src={base+'/images/bhoomik-portrait.webp'} alt="Bhoomik Sevta" loading="lazy"/><span>THE PERSON BEHIND THE BUILDS / 2026</span></div><div><p className="ex-overline">04 / ABOUT ME</p><h2>Still <em>curious.</em></h2><p>I’m studying Computer Science & Engineering (AI/ML) at JECRC University, Jaipur. At Vidhema Technologies, I worked on a Django attendance system with role-based dashboards and reporting.</p><p>My favourite part of engineering is figuring out what breaks, why, and how to build something that actually helps.</p><div id="skills" className="ex-tools">{['Python','Django','TypeScript','React','Kotlin','PostgreSQL','GitHub Actions','Three.js'].map(x=><span key={x}>{x}</span>)}</div></div></section>
+  <section className="ex-contact" id="contact"><div className="ex-wrap"><p className="ex-overline">05 / SAY HELLO</p><h2>Let's make<br/>something <em>good.</em></h2><p>Open to software engineering, applied AI and technical collaborations in Jaipur, Delhi NCR or remote.</p><a className="ex-primary" href="mailto:2007bhoomiksevta11@gmail.com">Send me a message {arrow}</a></div></section>
+ </main>
+ <footer className="ex-footer ex-wrap"><span>© 2026 Bhoomik Sevta · BIXPURR</span><div><a href={github}>GitHub {arrow}</a><a href="https://www.linkedin.com/in/bhoomik-sevta/">LinkedIn {arrow}</a><a href="https://www.instagram.com/bksevta123/">Instagram {arrow}</a><a href={resume} download>Résumé ↓</a></div><a href="#hero">Back to top ↑</a></footer>
+ </div>}
