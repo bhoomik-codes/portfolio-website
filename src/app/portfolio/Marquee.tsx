@@ -1,0 +1,5 @@
+'use client';
+import {useState} from 'react';
+const words=['THINK.','BUILD.','TEST.','ITERATE.','SHIP.'];
+function Set({duplicate=false}:{duplicate?:boolean}){return <div className="ex-marquee-set" aria-hidden={duplicate?'true':undefined}>{words.map((word,i)=><span key={i} style={{display:'inline-flex',alignItems:'center',gap:'clamp(28px,5vw,100px)'}}>{word}{i<words.length-1&&<span className="ex-marquee-divider" aria-hidden="true">✳</span>}</span>)}</div>}
+export default function Marquee(){const [paused,setPaused]=useState(false);return <div className="ex-band ex-marquee" aria-label="Think, build, test, iterate, ship"><div className="ex-marquee-track" data-paused={paused}><Set/><Set duplicate/></div><button type="button" className="ex-marquee-control" aria-label={paused?'Play revolving banner':'Pause revolving banner'} aria-pressed={paused} onClick={()=>setPaused(v=>!v)}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">{paused?<path d="M8 4v16l13-8z"/>:<path d="M7 4h4v16H7zM14 4h4v16h-4z"/>}</svg></button></div>}
